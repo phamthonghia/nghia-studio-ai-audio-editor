@@ -167,10 +167,10 @@ bool EffectsChain::processWavFile(
     const float ceiling = std::max(0.5f, std::min(0.99f, config.limiterCeiling));
 
     Biquad lowShelf, midPresence, highAir, sibilanceBand;
-    lowShelf.setPeaking(sr, 130.0, 0.8, eqAmt * 3.0);
-    midPresence.setPeaking(sr, 2800.0, 1.2, eqAmt * 4.5);
-    highAir.setPeaking(sr, 7500.0, 1.0, eqAmt * 2.5);
-    sibilanceBand.setPeaking(sr, 6400.0, 2.5, 0.0);
+    lowShelf.setPeaking(sr, 130.0, 0.8, eqAmt * 2.5);
+    midPresence.setPeaking(sr, 2800.0, 1.2, eqAmt * 4.0);
+    highAir.setPeaking(sr, 7500.0, 1.0, eqAmt * 1.5 - deEssAmt * 2.0);
+    sibilanceBand.setPeaking(sr, 6400.0, 2.2, 0.0);
 
     float compEnv = 0.0f;
     float sibilanceEnv = 0.0f;
@@ -178,8 +178,8 @@ bool EffectsChain::processWavFile(
 
     const float threshold = 0.28f - compAmt * 0.14f;
     const float ratio = 1.5f + compAmt * 3.5f;
-    const float makeupGain = 1.0f + compAmt * 0.25f;
-    const float sibThreshold = 0.14f - deEssAmt * 0.07f;
+    const float makeupGain = 1.0f + compAmt * 0.22f;
+    const float sibThreshold = 0.11f - deEssAmt * 0.08f;
 
     for (size_t i = 0; i < wav.samples.size(); ++i) {
         float x = static_cast<float>(wav.samples[i]) / 32768.0f;
@@ -193,13 +193,13 @@ bool EffectsChain::processWavFile(
         x = midPresence.process(x);
         x = highAir.process(x);
 
-        // 2. De-esser nhẹ trên dải tần phụ âm rít
+        // 2. De-esser giảm tiếng rít / mè mè dải cao
         const float sibSample = std::fabs(sibilanceBand.process(x));
-        const float sibCoeff = (sibSample > sibilanceEnv) ? 0.15f : 0.01f;
+        const float sibCoeff = (sibSample > sibilanceEnv) ? 0.18f : 0.012f;
         sibilanceEnv = sibilanceEnv + sibCoeff * (sibSample - sibilanceEnv);
         if (deEssAmt > 0.01f && sibilanceEnv > sibThreshold) {
             const float excess = (sibilanceEnv - sibThreshold) / std::max(1e-4f, 1.0f - sibThreshold);
-            const float atten = 1.0f - std::min(0.65f, excess * deEssAmt * 0.8f);
+            const float atten = 1.0f - std::min(0.82f, excess * deEssAmt * 0.95f);
             x *= atten;
         }
 
