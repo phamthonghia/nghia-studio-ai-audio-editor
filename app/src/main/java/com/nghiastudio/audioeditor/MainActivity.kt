@@ -382,8 +382,8 @@ class MainActivity : AppCompatActivity() {
         btnMixTracks.isEnabled = false
         trackSummaryText.text = "Đa track: Đang trộn các track trên C++..."
 
-        val voicePcm = File(filesDir, "tracks/voice_track.pcm")
-        val outWav = File(filesDir, "mix/nghia_studio_mix_stage3.wav")
+        val voicePcm = File(filesDir, "tracks/voice_track.pcm").apply { parentFile?.mkdirs() }
+        val outWav = File(filesDir, "mix/nghia_studio_mix_stage3.wav").apply { parentFile?.mkdirs() }
         val voiceGain = voiceVolSeekBar.progress / 100f
         val bgmGain = bgmVolSeekBar.progress / 100f
         val bgmOffset = bgmOffsetSeekBar.progress / 10f
