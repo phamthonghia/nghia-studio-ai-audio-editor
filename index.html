@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NGHĨA STUDIO – AI AUDIO EDITOR (Live Preview)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #0c1017;
+      --surface: #151b26;
+      --surface-2: #1e2736;
+      --text: #f3f6fb;
+      --muted: #98a5b8;
+      --border: #2a3548;
+      --accent: #3b82f6;
+      --accent-2: #10b981;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --wave: #60a5fa;
+      --wave-clean: #34d399;
+    }
+
+    [data-theme="light"] {
+      --bg: #f3f6fb;
+      --surface: #ffffff;
+      --surface-2: #edf2f8;
+      --text: #0f172a;
+      --muted: #556276;
+      --border: #d5dfec;
+      --accent: #2563eb;
+      --accent-2: #059669;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --wave: #2563eb;
+      --wave-clean: #059669;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      overflow-x: hidden;
+    }
+
+    .phone-frame {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100vh;
+      background-color: var(--bg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    @media (min-width: 520px) {
+      .phone-frame {
+        border-left: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+      }
+    }
+
+    .surface-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+
+    .surface-sub {
+      background-color: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .muted-text {
+      color: var(--muted);
+    }
+
+    .btn-ui {
+      background-color: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-weight: 600;
+      transition: transform 0.08s ease, opacity 0.15s ease, background-color 0.15s ease;
+      cursor: pointer;
+    }
+
+    .btn-ui:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-ui:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary-ui {
+      background-color: var(--accent);
+      color: #ffffff;
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      font-weight: 700;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+      cursor: pointer;
+    }
+
+    .btn-primary-ui:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-ai-ui {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.24);
+      transition: transform 0.08s ease, opacity 0.15s ease;
+      cursor: pointer;
+    }
+
+    .btn-ai-ui:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-danger-ui {
+      background-color: var(--danger);
+      color: #ffffff;
+      border: 1px solid var(--danger);
+      border-radius: 12px;
+      font-weight: 700;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+      cursor: pointer;
+    }
+
+    .btn-danger-ui:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    canvas.wave-box {
+      width: 100%;
+      height: 112px;
+      display: block;
+      background-color: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .tab-pane {
+      display: none;
+    }
+
+    .tab-pane.active {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .nav-item.active {
+      color: var(--accent);
+      background-color: var(--surface-2);
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      height: 24px;
+      cursor: pointer;
+    }
+
+    select,
+    input[type="text"] {
+      width: 100%;
+      background-color: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- Khung giao diện chuẩn màn hình điện thoại (không quảng cáo) -->
+  <div class="phone-frame">
+    <!-- Thanh tiêu đề trên cùng -->
+    <header class="sticky top-0 z-20 px-3.5 py-3 flex items-center justify-between gap-2 border-b" style="background-color: var(--surface); border-color: var(--border);">
+      <div class="min-w-0">
+        <div class="text-sm font-extrabold tracking-tight truncate">NGHĨA STUDIO – AI AUDIO EDITOR</div>
+        <div class="text-[11px] font-semibold truncate" style="color: var(--warn);">
+          Preview trình duyệt • Chưa phải APK Android hoàn chỉnh
+        </div>
+      </div>
+      <button id="themeToggleBtn" type="button" class="btn-ui px-3 py-2 text-xs shrink-0">
+        Giao diện Sáng
+      </button>
+    </header>
+
+    <!-- Thông báo minh bạch phạm vi Preview -->
+    <div class="px-3.5 pt-3">
+      <div class="surface-sub px-3 py-2.5 text-xs leading-relaxed" style="border-color: rgba(245, 158, 11, 0.35);">
+        <span class="font-bold" style="color: var(--warn);">Lưu ý Preview:</span> Đây là bản mô phỏng tương tác trên trình duyệt để kiểm thử giao diện và luồng thao tác. Các tính năng AI DeepFilterNet3, DSP đa track và mã hóa MP3 thực tế sẽ chạy trên ứng dụng Android Kotlin/C++.
+      </div>
+    </div>
+
+    <!-- Khu vực nội dung chính -->
+    <main class="flex-1 p-3.5 pb-24 flex flex-col gap-3.5">
+      <!-- Khối chọn tệp âm thanh & nghe thử dùng chung -->
+      <section class="surface-card p-3.5 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold">Nguồn âm thanh thử nghiệm</h2>
+          <span id="sourceBadge" class="text-[11px] px-2.5 py-0.5 rounded-full font-semibold surface-sub muted-text">
+            Chưa có tệp
+          </span>
+        </div>
+        <p class="text-xs leading-relaxed muted-text">
+          Chọn tệp âm thanh từ điện thoại để nghe thử trực tiếp trên trình duyệt, hoặc bấm tạo âm mẫu nhanh.
+        </p>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="btn-primary-ui p-3 text-xs text-center cursor-pointer flex items-center justify-center">
+            <span>Chọn tệp từ máy</span>
+            <input id="filePicker" type="file" accept="audio/*" class="hidden" />
+          </label>
+          <button id="makeSampleBtn" type="button" class="btn-ui p-3 text-xs">
+            Tạo âm mẫu
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="playAudioBtn" type="button" class="btn-primary-ui p-3 text-xs">
+            Nghe thử
+          </button>
+          <button id="stopAudioBtn" type="button" class="btn-ui p-3 text-xs">
+            Dừng
+          </button>
+        </div>
+        <div id="sourceInfoBox" class="surface-sub px-3 py-2 text-xs muted-text">
+          Chưa chọn tệp âm thanh nào.
+        </div>
+        <audio id="previewAudio" preload="metadata"></audio>
+      </section>
+
+      <!-- 1. MÀN HÌNH GHI ÂM -->
+      <section id="pane-record" class="tab-pane active">
+        <div class="surface-card p-3.5 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">1. Ghi âm</h2>
+            <span id="recBadge" class="text-[11px] px-2.5 py-0.5 rounded-full font-semibold surface-sub muted-text">
+              Sẵn sàng
+            </span>
+          </div>
+
+          <canvas id="recCanvas" class="wave-box"></canvas>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div id="recClockBox" class="surface-sub px-3 py-2 text-xs font-semibold">
+              Thời gian: 00:00
+            </div>
+            <div id="recSafeBox" class="surface-sub px-3 py-2 text-xs muted-text">
+              Lưu an toàn: Sẵn sàng
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <button id="recStartBtn" type="button" class="btn-danger-ui p-3 text-xs">
+              Bắt đầu ghi
+            </button>
+            <button id="recPauseBtn" type="button" class="btn-ui p-3 text-xs" disabled>
+              Tạm dừng
+            </button>
+            <button id="recSaveBtn" type="button" class="btn-primary-ui p-3 text-xs" disabled>
+              Lưu bản ghi
+            </button>
+          </div>
+
+          <p class="text-xs leading-relaxed muted-text">
+            Trên trình duyệt, ghi âm sử dụng MediaRecorder nếu thiết bị cấp quyền micro; nếu không có quyền micro, bộ đếm và sóng âm vẫn chạy để kiểm tra giao diện.
+          </p>
+        </div>
+      </section>
+
+      <!-- 2. MÀN HÌNH AI CLEAN -->
+      <section id="pane-aiclean" class="tab-pane">
+        <div class="surface-card p-3.5 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">2. AI CLEAN</h2>
+            <span class="text-[11px] px-2.5 py-0.5 rounded-full font-semibold" style="color: var(--warn); background-color: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.35);">
+              Mô phỏng trên Preview - chưa chạy DeepFilterNet3 thật
+            </span>
+          </div>
+
+          <canvas id="aiCanvas" class="wave-box"></canvas>
+
+          <div class="flex flex-col gap-1">
+            <div class="flex justify-between text-xs">
+              <span class="muted-text">Mức lọc tiếng ồn (quạt, xe, máy móc, vang)</span>
+              <strong id="noiseValLabel">75%</strong>
+            </div>
+            <input id="noiseSlider" type="range" min="0" max="100" value="75" />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <div class="flex justify-between text-xs">
+              <span class="muted-text">Độ làm rõ giọng nói</span>
+              <strong id="voiceClarityLabel">70%</strong>
+            </div>
+            <input id="voiceClaritySlider" type="range" min="0" max="100" value="70" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button id="runAiCleanBtn" type="button" class="btn-ai-ui p-3.5 text-sm">
+              AI CLEAN
+            </button>
+            <button id="compareABBtn" type="button" class="btn-ui p-3.5 text-xs">
+              Đang nghe: GỐC
+            </button>
+          </div>
+
+          <div id="aiFeedbackBox" class="surface-sub px-3 py-2.5 text-xs leading-relaxed muted-text">
+            Chưa chạy mô phỏng AI CLEAN. Nhấn nút AI CLEAN để xem trạng thái mô phỏng và chuyển so sánh GỐC / MÔ PHỎNG LỌC ỒN.
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. MÀN HÌNH ĐA TRACK & NHẠC NỀN -->
+      <section id="pane-tracks" class="tab-pane">
+        <div class="surface-card p-3.5 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">3. Đa track & Nhạc nền</h2>
+            <span class="text-[11px] px-2.5 py-0.5 rounded-full font-semibold surface-sub muted-text">
+              Mô phỏng Timeline
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="addVoiceTrackBtn" type="button" class="btn-ui p-3 text-xs">
+              + Thêm track
+            </button>
+            <button id="addBgmTrackBtn" type="button" class="btn-ui p-3 text-xs">
+              + Thêm nhạc nền
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <button id="cutSegmentBtn" type="button" class="btn-ui p-2.5 text-xs">
+              Cắt đoạn
+            </button>
+            <button id="moveSegmentBtn" type="button" class="btn-ui p-2.5 text-xs">
+              Dịch chuyển
+            </button>
+            <button id="toggleFadeBtn" type="button" class="btn-ui p-2.5 text-xs">
+              Fade In/Out
+            </button>
+          </div>
+
+          <div id="trackContainer" class="flex flex-col gap-2.5"></div>
+        </div>
+      </section>
+
+      <!-- 4. MÀN HÌNH DSP -->
+      <section id="pane-dsp" class="tab-pane">
+        <div class="surface-card p-3.5 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">4. DSP (EQ • Comp • De-esser • Limiter)</h2>
+            <span class="text-[11px] px-2.5 py-0.5 rounded-full font-semibold surface-sub muted-text">
+              Thông số mô phỏng
+            </span>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <div class="flex justify-between text-xs">
+              <span class="muted-text">EQ Trầm (120Hz)</span>
+              <strong id="eqLowLabel">0 dB</strong>
+            </div>
+            <input id="eqLowInput" type="range" min="-12" max="12" value="0" />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <div class="flex justify-between text-xs">
+              <span class="muted-text">EQ Trung / Rõ giọng (2.5kHz)</span>
+              <strong id="eqMidLabel">+2 dB</strong>
+            </div>
+            <input id="eqMidInput" type="range" min="-12" max="12" value="2" />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <div class="flex justify-between text-xs">
+              <span class="muted-text">Compressor Threshold</span>
+              <strong id="compThreshLabel">-18 dB</strong>
+            </div>
+            <input id="compThreshInput" type="range" min="-40" max="0" value="-18" />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <div class="flex justify-between text-xs">
+              <span class="muted-text">De-esser (Giảm tiếng "s/x" chói)</span>
+              <strong id="deesserLabel">45%</strong>
+            </div>
+            <input id="deesserInput" type="range" min="0" max="100" value="45" />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <div class="flex justify-between text-xs">
+              <span class="muted-text">Limiter Ceiling</span>
+              <strong id="limiterLabel">-1.0 dB</strong>
+            </div>
+            <input id="limiterInput" type="range" min="-6" max="0" step="0.5" value="-1" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. MÀN HÌNH XUẤT ÂM THANH -->
+      <section id="pane-export" class="tab-pane">
+        <div class="surface-card p-3.5 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">5. Xuất âm thanh</h2>
+            <span class="text-[11px] px-2.5 py-0.5 rounded-full font-semibold surface-sub muted-text">
+              WAV / MP3
+            </span>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="exportFileName" class="text-xs muted-text">Tên tệp xuất</label>
+            <input id="exportFileName" type="text" value="nghia_studio_ban_xuat" />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="exportFormat" class="text-xs muted-text">Định dạng xuất</label>
+            <select id="exportFormat">
+              <option value="wav">WAV (PCM không nén)</option>
+              <option value="mp3">MP3 (Cần bộ mã hóa LAME trên APK Android)</option>
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="exportQuality" class="text-xs muted-text">Chất lượng xuất</label>
+            <select id="exportQuality">
+              <option value="high">Cao (48kHz / 320kbps MP3 hoặc 24-bit WAV)</option>
+              <option value="medium" selected>Tiêu chuẩn (44.1kHz / 192kbps MP3 hoặc 16-bit WAV)</option>
+              <option value="low">Nhẹ dung lượng (44.1kHz / 128kbps MP3)</option>
+            </select>
+          </div>
+
+          <button id="exportActionBtn" type="button" class="btn-primary-ui p-3.5 text-sm">
+            Xuất tệp (Preview)
+          </button>
+
+          <div id="exportResultBox" class="surface-sub px-3 py-2.5 text-xs leading-relaxed muted-text">
+            Giới hạn trên Preview: Chỉ tạo tệp WAV mẫu đơn giản khi chọn WAV, hoặc ghi nhận cấu hình MP3 (chưa mã hóa MP3 bằng LAME và chưa render mix đa track/AI thật như bản APK Android).
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Thanh điều hướng 5 màn hình ở đáy màn hình -->
+    <nav class="fixed bottom-0 w-full max-w-[480px] z-20 grid grid-cols-5 gap-1 px-1.5 py-1.5 border-t" style="background-color: var(--surface); border-color: var(--border);">
+      <button type="button" data-target="pane-record" class="nav-item active rounded-xl py-2 px-1 text-[11px] flex flex-col items-center justify-center muted-text">
+        <span>Ghi âm</span>
+      </button>
+      <button type="button" data-target="pane-aiclean" class="nav-item rounded-xl py-2 px-1 text-[11px] flex flex-col items-center justify-center muted-text">
+        <span>AI CLEAN</span>
+      </button>
+      <button type="button" data-target="pane-tracks" class="nav-item rounded-xl py-2 px-1 text-[11px] flex flex-col items-center justify-center muted-text">
+        <span>Đa track</span>
+      </button>
+      <button type="button" data-target="pane-dsp" class="nav-item rounded-xl py-2 px-1 text-[11px] flex flex-col items-center justify-center muted-text">
+        <span>DSP</span>
+      </button>
+      <button type="button" data-target="pane-export" class="nav-item rounded-xl py-2 px-1 text-[11px] flex flex-col items-center justify-center muted-text">
+        <span>Xuất</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    // 1. Chuyển đổi giao diện Sáng / Tối
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+    const recCanvas = document.getElementById("recCanvas");
+    const aiCanvas = document.getElementById("aiCanvas");
+
+    let hasSimulatedClean = false;
+    let compareState = "raw"; // "raw" | "sim_clean"
+
+    function renderWaveform(canvas, cleanedVisual) {
+      const ctx = canvas.getContext("2d");
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const targetW = Math.max(1, Math.floor(rect.width * dpr));
+      const targetH = Math.max(1, Math.floor(rect.height * dpr));
+
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      const cssVars = getComputedStyle(document.documentElement);
+      ctx.fillStyle = cleanedVisual
+        ? cssVars.getPropertyValue("--wave-clean").trim()
+        : cssVars.getPropertyValue("--wave").trim();
+
+      const bars = 56;
+      const gap = rect.width / bars;
+      for (let i = 0; i < bars; i++) {
+        const wavePattern = Math.abs(Math.sin(i * 0.24)) * 0.62 + Math.abs(Math.cos(i * 0.11)) * 0.26;
+        const amp = cleanedVisual ? Math.max(0.12, wavePattern * 0.68) : Math.min(1, wavePattern + 0.12);
+        const barH = Math.max(6, amp * (rect.height - 20));
+        const x = i * gap + gap * 0.22;
+        const y = (rect.height - barH) / 2;
+        ctx.beginPath();
+        ctx.roundRect(x, y, Math.max(2.5, gap * 0.56), barH, 3);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    themeToggleBtn.addEventListener("click", () => {
+      const root = document.documentElement;
+      const isDark = root.getAttribute("data-theme") === "dark";
+      const nextTheme = isDark ? "light" : "dark";
+      root.setAttribute("data-theme", nextTheme);
+      themeToggleBtn.textContent = nextTheme === "dark" ? "Giao diện Sáng" : "Giao diện Tối";
+      renderWaveform(recCanvas, false);
+      renderWaveform(aiCanvas, hasSimulatedClean && compareState === "sim_clean");
+    });
+
+    window.addEventListener("resize", () => {
+      renderWaveform(recCanvas, false);
+      renderWaveform(aiCanvas, hasSimulatedClean && compareState === "sim_clean");
+    });
+
+    renderWaveform(recCanvas, false);
+    renderWaveform(aiCanvas, false);
+
+    // 2. Điều hướng giữa 5 màn hình
+    const navItems = document.querySelectorAll(".nav-item");
+    const tabPanes = document.querySelectorAll(".tab-pane");
+
+    navItems.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetId = btn.getAttribute("data-target");
+        navItems.forEach((item) => item.classList.remove("active"));
+        tabPanes.forEach((pane) => pane.classList.remove("active"));
+        btn.classList.add("active");
+        const targetPane = document.getElementById(targetId);
+        if (targetPane) {
+          targetPane.classList.add("active");
+        }
+        renderWaveform(recCanvas, false);
+        renderWaveform(aiCanvas, hasSimulatedClean && compareState === "sim_clean");
+      });
+    });
+
+    // 3. Chọn tệp âm thanh từ thiết bị hoặc tạo âm mẫu & nghe thử/dừng thật
+    const filePicker = document.getElementById("filePicker");
+    const makeSampleBtn = document.getElementById("makeSampleBtn");
+    const playAudioBtn = document.getElementById("playAudioBtn");
+    const stopAudioBtn = document.getElementById("stopAudioBtn");
+    const previewAudio = document.getElementById("previewAudio");
+    const sourceBadge = document.getElementById("sourceBadge");
+    const sourceInfoBox = document.getElementById("sourceInfoBox");
+
+    let activeBlobUrl = null;
+
+    function buildSampleWavBlob() {
+      const sampleRate = 22050;
+      const seconds = 2.4;
+      const totalSamples = Math.floor(sampleRate * seconds);
+      const buffer = new ArrayBuffer(44 + totalSamples * 2);
+      const view = new DataView(buffer);
+
+      const writeAscii = (offset, text) => {
+        for (let i = 0; i < text.length; i++) {
+          view.setUint8(offset + i, text.charCodeAt(i));
+        }
+      };
+
+      writeAscii(0, "RIFF");
+      view.setUint32(4, 36 + totalSamples * 2, true);
+      writeAscii(8, "WAVE");
+      writeAscii(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeAscii(36, "data");
+      view.setUint32(40, totalSamples * 2, true);
+
+      for (let i = 0; i < totalSamples; i++) {
+        const t = i / sampleRate;
+        const envelope = Math.sin(Math.min(1, t / 0.15) * Math.PI * 0.5) * Math.exp(-t * 0.75);
+        const speechLike = Math.sin(2 * Math.PI * 210 * t) * 0.32 + Math.sin(2 * Math.PI * 420 * t) * 0.14;
+        const bgNoise = (Math.random() * 2 - 1) * 0.16;
+        const pcm = Math.max(-1, Math.min(1, (speechLike + bgNoise) * envelope));
+        view.setInt16(44 + i * 2, pcm * 0x7fff, true);
+      }
+
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    function assignAudioSource(url, description) {
+      if (activeBlobUrl && activeBlobUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(activeBlobUrl);
+      }
+      activeBlobUrl = url;
+      previewAudio.src = url;
+      sourceInfoBox.textContent = "Đang nạp: " + description;
+      sourceBadge.textContent = "Đã sẵn sàng";
+      sourceBadge.style.color = "var(--accent-2)";
+      hasSimulatedClean = false;
+      compareState = "raw";
+      compareABBtn.textContent = "Đang nghe: GỐC";
+      renderWaveform(aiCanvas, false);
+    }
+
+    filePicker.addEventListener("change", (event) => {
+      const selectedFile = event.target.files && event.target.files[0];
+      if (!selectedFile) return;
+      const url = URL.createObjectURL(selectedFile);
+      const sizeMb = (selectedFile.size / (1024 * 1024)).toFixed(2);
+      assignAudioSource(url, `${selectedFile.name} (${sizeMb} MB)`);
+    });
+
+    makeSampleBtn.addEventListener("click", () => {
+      const blob = buildSampleWavBlob();
+      assignAudioSource(URL.createObjectURL(blob), "Âm mẫu thử nghiệm (2.4 giây)");
+    });
+
+    playAudioBtn.addEventListener("click", () => {
+      if (!previewAudio.src) {
+        sourceInfoBox.textContent = "Hãy chọn tệp từ điện thoại hoặc bấm 'Tạo âm mẫu' trước khi nghe thử.";
+        return;
+      }
+      previewAudio.play().catch(() => {
+        sourceInfoBox.textContent = "Trình duyệt không thể phát tệp này. Hãy thử tệp âm thanh khác hoặc bấm 'Tạo âm mẫu'.";
+      });
+    });
+
+    stopAudioBtn.addEventListener("click", () => {
+      previewAudio.pause();
+      previewAudio.currentTime = 0;
+    });
+
+    // 4. Màn hình Ghi âm
+    const recStartBtn = document.getElementById("recStartBtn");
+    const recPauseBtn = document.getElementById("recPauseBtn");
+    const recSaveBtn = document.getElementById("recSaveBtn");
+    const recBadge = document.getElementById("recBadge");
+    const recClockBox = document.getElementById("recClockBox");
+    const recSafeBox = document.getElementById("recSafeBox");
+
+    let recorderInstance = null;
+    let recordedChunks = [];
+    let recTimer = null;
+    let elapsedSec = 0;
+    let recordingActive = false;
+    let recordingPaused = false;
+
+    function formatClock(sec) {
+      const mins = String(Math.floor(sec / 60)).padStart(2, "0");
+      const rem = String(sec % 60).padStart(2, "0");
+      return `Thời gian: ${mins}:${rem}`;
+    }
+
+    recStartBtn.addEventListener("click", async () => {
+      if (recordingActive) return;
+      recordedChunks = [];
+      elapsedSec = 0;
+      recClockBox.textContent = formatClock(0);
+
+      try {
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined") {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          recorderInstance = new MediaRecorder(stream);
+          recorderInstance.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+          };
+          recorderInstance.onstop = () => {
+            stream.getTracks().forEach((track) => track.stop());
+            if (recordedChunks.length > 0) {
+              const blob = new Blob(recordedChunks, { type: recorderInstance.mimeType || "audio/webm" });
+              assignAudioSource(URL.createObjectURL(blob), "Bản ghi vừa thu trên trình duyệt");
+              recSafeBox.textContent = "Lưu an toàn: Đã nạp bản ghi";
+            }
+          };
+          recorderInstance.start(250);
+          recSafeBox.textContent = "Lưu an toàn: Đang ghi luồng";
+        } else {
+          recSafeBox.textContent = "Chế độ mô phỏng (không có API ghi âm)";
+        }
+      } catch (_) {
+        recSafeBox.textContent = "Chế độ mô phỏng (chưa cấp quyền micro)";
+      }
+
+      recordingActive = true;
+      recordingPaused = false;
+      recBadge.textContent = "Đang ghi";
+      recBadge.style.color = "var(--danger)";
+      recStartBtn.disabled = true;
+      recPauseBtn.disabled = false;
+      recSaveBtn.disabled = false;
+
+      recTimer = setInterval(() => {
+        if (!recordingPaused) {
+          elapsedSec += 1;
+          recClockBox.textContent = formatClock(elapsedSec);
+          renderWaveform(recCanvas, elapsedSec % 2 === 0);
+        }
+      }, 1000);
+    });
+
+    recPauseBtn.addEventListener("click", () => {
+      if (!recordingActive) return;
+      if (!recordingPaused) {
+        recordingPaused = true;
+        if (recorderInstance && recorderInstance.state === "recording") {
+          recorderInstance.pause();
+        }
+        recPauseBtn.textContent = "Tiếp tục";
+        recBadge.textContent = "Tạm dừng";
+        recBadge.style.color = "var(--warn)";
+      } else {
+        recordingPaused = false;
+        if (recorderInstance && recorderInstance.state === "paused") {
+          recorderInstance.resume();
+        }
+        recPauseBtn.textContent = "Tạm dừng";
+        recBadge.textContent = "Đang ghi";
+        recBadge.style.color = "var(--danger)";
+      }
+    });
+
+    recSaveBtn.addEventListener("click", () => {
+      if (!recordingActive) return;
+      clearInterval(recTimer);
+      recordingActive = false;
+      recordingPaused = false;
+      recStartBtn.disabled = false;
+      recPauseBtn.disabled = true;
+      recPauseBtn.textContent = "Tạm dừng";
+      recSaveBtn.disabled = true;
+      recBadge.textContent = "Đã lưu";
+      recBadge.style.color = "var(--accent-2)";
+
+      if (recorderInstance && recorderInstance.state !== "inactive") {
+        recorderInstance.stop();
+      } else {
+        recSafeBox.textContent = "Lưu an toàn: Đã hoàn tất phiên mô phỏng";
+      }
+    });
+
+    // 5. Màn hình AI CLEAN (Mô phỏng trên Preview)
+    const noiseSlider = document.getElementById("noiseSlider");
+    const voiceClaritySlider = document.getElementById("voiceClaritySlider");
+    const noiseValLabel = document.getElementById("noiseValLabel");
+    const voiceClarityLabel = document.getElementById("voiceClarityLabel");
+    const runAiCleanBtn = document.getElementById("runAiCleanBtn");
+    const compareABBtn = document.getElementById("compareABBtn");
+    const aiFeedbackBox = document.getElementById("aiFeedbackBox");
+
+    noiseSlider.addEventListener("input", () => {
+      noiseValLabel.textContent = `${noiseSlider.value}%`;
+    });
+
+    voiceClaritySlider.addEventListener("input", () => {
+      voiceClarityLabel.textContent = `${voiceClaritySlider.value}%`;
+    });
+
+    runAiCleanBtn.addEventListener("click", () => {
+      hasSimulatedClean = true;
+      compareState = "sim_clean";
+      compareABBtn.textContent = "Đang nghe: MÔ PHỎNG LỌC ỒN";
+      renderWaveform(aiCanvas, true);
+      aiFeedbackBox.textContent =
+        `[Mô phỏng trên Preview - chưa chạy DeepFilterNet3 thật] Đã ghi nhận mức lọc ồn ${noiseSlider.value}% và độ làm rõ giọng nói ${voiceClaritySlider.value}%. Bạn có thể bấm nút chuyển GỐC / MÔ PHỎNG LỌC ỒN để kiểm tra trạng thái so sánh.`;
+    });
+
+    compareABBtn.addEventListener("click", () => {
+      if (!hasSimulatedClean) {
+        aiFeedbackBox.textContent = "Hãy bấm nút AI CLEAN trước để bật chế độ so sánh GỐC / MÔ PHỎNG LỌC ỒN.";
+        return;
+      }
+      if (compareState === "sim_clean") {
+        compareState = "raw";
+        compareABBtn.textContent = "Đang nghe: GỐC";
+        renderWaveform(aiCanvas, false);
+      } else {
+        compareState = "sim_clean";
+        compareABBtn.textContent = "Đang nghe: MÔ PHỎNG LỌC ỒN";
+        renderWaveform(aiCanvas, true);
+      }
+    });
+
+    // 6. Màn hình Đa track & Nhạc nền
+    const trackList = [
+      { id: 1, title: "Track 1 • Giọng nói chính", isBgm: false, volume: 100, segment: "Clip_GiongNoi_01.wav (00:00 - 01:15)", fadeOn: false },
+      { id: 2, title: "Track 2 • Nhạc nền nhẹ", isBgm: true, volume: 25, segment: "NhacNen_AmDiem.wav [Fade In/Out]", fadeOn: true }
+    ];
+    let selectedTrackId = 1;
+    const trackContainer = document.getElementById("trackContainer");
+
+    function drawTrackTimeline() {
+      trackContainer.innerHTML = "";
+      trackList.forEach((tr) => {
+        const card = document.createElement("div");
+        const isSelected = tr.id === selectedTrackId;
+        card.className = "surface-sub p-3 flex flex-col gap-2 cursor-pointer";
+        card.style.borderColor = isSelected ? "var(--accent)" : "var(--border)";
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-bold">${tr.title}${isSelected ? " (Đang chọn)" : ""}</span>
+            <span class="font-semibold">Âm lượng: ${tr.volume}%</span>
+          </div>
+          <div class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold truncate" style="background-color: ${tr.isBgm ? "rgba(16, 185, 129, 0.16)" : "rgba(59, 130, 246, 0.16)"}; border: 1px solid ${tr.isBgm ? "rgba(16, 185, 129, 0.4)" : "rgba(59, 130, 246, 0.4)"};">
+            ${tr.segment}
+          </div>
+          <input type="range" min="0" max="150" value="${tr.volume}" aria-label="Âm lượng ${tr.title}" />
+        `;
+
+        card.addEventListener("click", (e) => {
+          if (e.target.tagName !== "INPUT") {
+            selectedTrackId = tr.id;
+            drawTrackTimeline();
+          }
+        });
+
+        const volSlider = card.querySelector("input[type='range']");
+        volSlider.addEventListener("input", (e) => {
+          tr.volume = Number(e.target.value);
+          drawTrackTimeline();
+        });
+
+        trackContainer.appendChild(card);
+      });
+    }
+    drawTrackTimeline();
+
+    document.getElementById("addVoiceTrackBtn").addEventListener("click", () => {
+      const num = trackList.length + 1;
+      const newId = Date.now();
+      trackList.push({
+        id: newId,
+        title: `Track ${num} • Bản thu thêm`,
+        isBgm: false,
+        volume: 100,
+        segment: `Doan_Thu_${num}.wav`,
+        fadeOn: false
+      });
+      selectedTrackId = newId;
+      drawTrackTimeline();
+    });
+
+    document.getElementById("addBgmTrackBtn").addEventListener("click", () => {
+      const num = trackList.length + 1;
+      const newId = Date.now();
+      trackList.push({
+        id: newId,
+        title: `Track ${num} • Nhạc nền`,
+        isBgm: true,
+        volume: 20,
+        segment: "Nhac_Nen_Loop.wav [Fade In/Out]",
+        fadeOn: true
+      });
+      selectedTrackId = newId;
+      drawTrackTimeline();
+    });
+
+    document.getElementById("cutSegmentBtn").addEventListener("click", () => {
+      const tr = trackList.find((t) => t.id === selectedTrackId);
+      if (tr) {
+        tr.segment = `${tr.segment} • [Đã cắt]`;
+        drawTrackTimeline();
+      }
+    });
+
+    document.getElementById("moveSegmentBtn").addEventListener("click", () => {
+      const tr = trackList.find((t) => t.id === selectedTrackId);
+      if (tr) {
+        tr.segment = `[+1.5s] ${tr.segment}`;
+        drawTrackTimeline();
+      }
+    });
+
+    document.getElementById("toggleFadeBtn").addEventListener("click", () => {
+      const tr = trackList.find((t) => t.id === selectedTrackId);
+      if (tr) {
+        tr.fadeOn = !tr.fadeOn;
+        tr.segment = tr.fadeOn ? `${tr.segment} [Fade In/Out]` : `${tr.segment} [Tắt Fade]`;
+        drawTrackTimeline();
+      }
+    });
+
+    // 7. Màn hình DSP
+    function linkDspControl(inputId, labelId, suffix, showPlus) {
+      const input = document.getElementById(inputId);
+      const label = document.getElementById(labelId);
+      const refresh = () => {
+        const val = Number(input.value);
+        const prefix = showPlus && val > 0 ? "+" : "";
+        label.textContent = `${prefix}${val}${suffix}`;
+      };
+      input.addEventListener("input", refresh);
+      refresh();
+    }
+
+    linkDspControl("eqLowInput", "eqLowLabel", " dB", true);
+    linkDspControl("eqMidInput", "eqMidLabel", " dB", true);
+    linkDspControl("compThreshInput", "compThreshLabel", " dB", false);
+    linkDspControl("deesserInput", "deesserLabel", "%", false);
+    linkDspControl("limiterInput", "limiterLabel", " dB", false);
+
+    // 8. Màn hình Xuất âm thanh
+    const exportActionBtn = document.getElementById("exportActionBtn");
+    const exportResultBox = document.getElementById("exportResultBox");
+
+    exportActionBtn.addEventListener("click", () => {
+      const rawName = (document.getElementById("exportFileName").value || "nghia_studio_ban_xuat").trim();
+      const safeName = rawName.replace(/[^a-zA-Z0-9_-]/g, "_") || "nghia_studio_ban_xuat";
+      const fmt = document.getElementById("exportFormat").value;
+      const qual = document.getElementById("exportQuality").value;
+
+      if (fmt === "wav") {
+        const blob = buildSampleWavBlob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${safeName}.wav`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        exportResultBox.textContent =
+          `Đã tạo tệp WAV mẫu (${safeName}.wav • chất lượng: ${qual}) trên Preview trình duyệt. Lưu ý: Đây là tệp WAV mẫu tạo từ Preview, chưa render mix đa track, DSP và AI DeepFilterNet3 thực tế như bản APK Android.`;
+      } else {
+        exportResultBox.textContent =
+          `Đã ghi nhận lựa chọn xuất MP3 (${safeName}.mp3 • chất lượng: ${qual}). Trình duyệt Preview không tích hợp bộ mã hóa LAME MP3; tính năng xuất MP3 thật sẽ được xây dựng ở giai đoạn APK Kotlin/C++.`;
+      }
+    });
+  </script>
+</body>
+</html>
