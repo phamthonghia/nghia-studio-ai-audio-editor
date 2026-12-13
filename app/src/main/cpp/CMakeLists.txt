@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.22.1)
+project("nghiastudio_dsp")
+
+add_library(
+    nghiastudio_dsp
+    SHARED
+    audio/wav_writer.cpp
+    jni_bridge.cpp
+)
+
+find_library(log-lib log)
+
+target_include_directories(
+    nghiastudio_dsp
+    PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/audio
+)
+
+target_link_libraries(
+    nghiastudio_dsp
+    ${log-lib}
+)
