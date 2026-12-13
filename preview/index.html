@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>NGHĨA STUDIO – AI AUDIO EDITOR (Preview Giai đoạn 3)</title>
+  <title>NGHĨA STUDIO – AI AUDIO EDITOR (Preview Giai đoạn 4)</title>
   <style>
     :root {
       --bg: #0e1117; --surface: #161b24; --surface-2: #1f2735;
@@ -44,6 +44,7 @@
       font-weight: 600; cursor: pointer; text-align: center;
     }
     .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-ai { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
     .box {
       background: var(--surface-2); border: 1px solid var(--border);
       border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.45;
@@ -58,7 +59,7 @@
     }
     .nav button { border: none; background: transparent; color: var(--muted); font-size: 10px; padding: 6px 2px; }
     .nav button.active { color: var(--accent); background: var(--surface-2); font-weight: 700; }
-    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent-2); }
   </style>
 </head>
 <body>
@@ -66,7 +67,7 @@
     <header class="topbar">
       <div>
         <div class="title">NGHĨA STUDIO</div>
-        <div class="sub">PREVIEW GIAI ĐOẠN 3 • KHÔNG PHẢI APK</div>
+        <div class="sub">PREVIEW GIAI ĐOẠN 4 • KHÔNG PHẢI APK</div>
       </div>
       <button id="themeToggle" type="button">Giao diện Sáng</button>
     </header>
@@ -87,31 +88,29 @@
         <div id="audioMeta" class="box">Chưa chọn tệp âm thanh.</div>
         <audio id="player" preload="metadata"></audio>
       </div>
-      <section id="tab-edit" class="screen active">
+      <section id="tab-dsp" class="screen active">
         <div class="card">
-          <strong>Đa track &amp; Nhạc nền (Mô phỏng trên Preview)</strong>
-          <div class="muted">Trộn đa track PCM thật chạy trên bản APK Giai đoạn 3 qua C++ &amp; MediaCodec.</div>
-          <div class="muted">Âm lượng giọng: <strong id="lblVoice">100%</strong></div>
-          <input id="rngVoice" type="range" min="0" max="150" value="100" />
-          <div class="muted">Âm lượng nhạc nền: <strong id="lblBgm">30%</strong></div>
-          <input id="rngBgm" type="range" min="0" max="150" value="30" />
+          <strong>Chuỗi DSP (Mô phỏng trên Preview)</strong>
+          <div class="muted">EQ + Compressor + De-esser + Limiter C++ thực chạy trên APK Giai đoạn 4.</div>
+          <div class="muted">EQ: <strong id="lblEq">60%</strong> • Compressor: <strong id="lblComp">55%</strong></div>
+          <input id="rngEq" type="range" min="0" max="100" value="60" />
+          <input id="rngComp" type="range" min="0" max="100" value="55" />
           <div class="row">
-            <button id="btnAddBgmSim" type="button">+ Gán nhạc nền (Mô phỏng)</button>
-            <button id="btnMixSim" class="btn-primary" type="button">Trộn đa track (Mô phỏng)</button>
+            <button id="btnSimDsp" class="btn-ai" type="button">Áp dụng DSP (Mô phỏng)</button>
           </div>
-          <div id="mixInfo" class="box">Track 1: Giọng nói (100%) • Chưa gán nhạc nền</div>
+          <div id="dspInfo" class="box">Chưa áp dụng mô phỏng DSP.</div>
         </div>
       </section>
+      <section id="tab-edit" class="screen"><div class="card"><strong>Đa track &amp; Nhạc nền (Preview)</strong><div class="muted">Trộn đa track C++ thực trên APK.</div></div></section>
       <section id="tab-record" class="screen"><div class="card"><strong>Ghi âm (Preview)</strong><div class="muted">Ghi âm WAV thực trên APK.</div></div></section>
       <section id="tab-ai" class="screen"><div class="card"><strong>AI CLEAN (Preview)</strong><div class="muted">Lọc ồn C++ thực trên APK.</div></div></section>
-      <section id="tab-dsp" class="screen"><div class="card"><strong>DSP (Giai đoạn 4)</strong><div class="muted">Sẽ phát triển ở Giai đoạn 4.</div></div></section>
       <section id="tab-export" class="screen"><div class="card"><strong>Xuất âm thanh (Giai đoạn 5)</strong><div class="muted">Sẽ phát triển ở Giai đoạn 5.</div></div></section>
     </main>
     <nav class="nav">
-      <button class="active" data-tab="tab-edit" type="button">Đa track</button>
+      <button class="active" data-tab="tab-dsp" type="button">DSP</button>
+      <button data-tab="tab-edit" type="button">Đa track</button>
       <button data-tab="tab-record" type="button">Ghi âm</button>
       <button data-tab="tab-ai" type="button">AI CLEAN</button>
-      <button data-tab="tab-dsp" type="button">DSP</button>
       <button data-tab="tab-export" type="button">Xuất</button>
     </nav>
   </div>
@@ -134,7 +133,7 @@
       });
     });
     const player = document.getElementById("player"), audioMeta = document.getElementById("audioMeta");
-    let currentUrl = null, bgmAssigned = false;
+    let currentUrl = null;
     function applySrc(url, label) {
       if (currentUrl && currentUrl.startsWith("blob:")) URL.revokeObjectURL(currentUrl);
       currentUrl = url; player.src = url; audioMeta.textContent = "Tệp hiện tại: " + label;
@@ -158,15 +157,12 @@
     });
     document.getElementById("btnPlay").addEventListener("click", () => { if (player.src) player.play().catch(() => {}); });
     document.getElementById("btnStop").addEventListener("click", () => { player.pause(); player.currentTime = 0; });
-    const rngVoice = document.getElementById("rngVoice"), rngBgm = document.getElementById("rngBgm"), mixInfo = document.getElementById("mixInfo");
-    rngVoice.addEventListener("input", () => { document.getElementById("lblVoice").textContent = rngVoice.value + "%"; });
-    rngBgm.addEventListener("input", () => { document.getElementById("lblBgm").textContent = rngBgm.value + "%"; });
-    document.getElementById("btnAddBgmSim").addEventListener("click", () => {
-      bgmAssigned = true;
-      mixInfo.textContent = `[MÔ PHỎNG] Track 1: Giọng (${rngVoice.value}%) • Track 2: Nhạc nền (${rngBgm.value}%)`;
-    });
-    document.getElementById("btnMixSim").addEventListener("click", () => {
-      mixInfo.textContent = `[MÔ PHỎNG PREVIEW] Đã trộn Giọng ${rngVoice.value}% + Nhạc nền ${bgmAssigned ? rngBgm.value + "%" : "0%"}. Trộn thực chạy trên APK.`;
+    const rngEq = document.getElementById("rngEq"), rngComp = document.getElementById("rngComp");
+    rngEq.addEventListener("input", () => { document.getElementById("lblEq").textContent = rngEq.value + "%"; });
+    rngComp.addEventListener("input", () => { document.getElementById("lblComp").textContent = rngComp.value + "%"; });
+    document.getElementById("btnSimDsp").addEventListener("click", () => {
+      document.getElementById("dspInfo").textContent =
+        `[MÔ PHỎNG PREVIEW] EQ ${rngEq.value}% + Compressor ${rngComp.value}% + De-esser + Limiter. Xử lý DSP C++ thực chạy trên APK.`;
     });
   </script>
 </body>

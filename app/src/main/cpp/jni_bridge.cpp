@@ -7,6 +7,7 @@
 #include "audio/wav_writer.h"
 #include "ai/ai_denoiser.h"
 #include "dsp/track_mixer.h"
+#include "dsp/effects_chain.h"
 
 namespace {
 std::unique_ptr<nghiastudio::audio::SafeWavWriter> gWriter;
@@ -171,6 +172,43 @@ Java_com_nghiastudio_audioeditor_audio_NativeAudioEngine_nativeMixTracksToWav(
     env->ReleaseStringUTFChars(jOutputWav, cOut);
 
     return nghiastudio::dsp::MultiTrackMixer::mixToWav(clips, outPath, sampleRate)
+        ? JNI_TRUE
+        : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_nghiastudio_audioeditor_audio_NativeAudioEngine_nativeApplyDspChainWav(
+        JNIEnv* env,
+        jobject /* thiz */,
+        jstring jInputWav,
+        jstring jOutputWav,
+        jboolean enabled,
+        jfloat eqAmount,
+        jfloat compressorAmount,
+        jfloat deEsserAmount,
+        jfloat limiterCeiling) {
+    if (jInputWav == nullptr || jOutputWav == nullptr) return JNI_FALSE;
+    const char* cIn = env->GetStringUTFChars(jInputWav, nullptr);
+    const char* cOut = env->GetStringUTFChars(jOutputWav, nullptr);
+    if (cIn == nullptr || cOut == nullptr) {
+        if (cIn) env->ReleaseStringUTFChars(jInputWav, cIn);
+        if (cOut) env->ReleaseStringUTFChars(jOutputWav, cOut);
+        return JNI_FALSE;
+    }
+
+    std::string inPath(cIn);
+    std::string outPath(cOut);
+    env->ReleaseStringUTFChars(jInputWav, cIn);
+    env->ReleaseStringUTFChars(jOutputWav, cOut);
+
+    nghiastudio::dsp::DspChainConfig cfg;
+    cfg.enabled = (enabled == JNI_TRUE);
+    cfg.eqAmount = eqAmount;
+    cfg.compressorAmount = compressorAmount;
+    cfg.deEsserAmount = deEsserAmount;
+    cfg.limiterCeiling = limiterCeiling;
+
+    return nghiastudio::dsp::EffectsChain::processWavFile(inPath, outPath, cfg)
         ? JNI_TRUE
         : JNI_FALSE;
 }

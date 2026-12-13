@@ -7,6 +7,7 @@ add_library(
     audio/wav_writer.cpp
     ai/ai_denoiser.cpp
     dsp/track_mixer.cpp
+    dsp/effects_chain.cpp
     jni_bridge.cpp
 )
 

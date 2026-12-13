@@ -23,14 +23,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="Giai đoạn 3: Ghi âm + AI Lọc ồn + Trình chỉnh sửa đa track &amp; Nhạc nền"
+            android:text="Giai đoạn 4: Ghi âm + AI Lọc ồn + Đa track + Chuỗi DSP"
             android:textColor="#9AA6B8"
             android:textSize="12sp" />
 
         <com.nghiastudio.audioeditor.ui.record.WaveformView
             android:id="@+id/waveformView"
             android:layout_width="match_parent"
-            android:layout_height="115dp"
+            android:layout_height="110dp"
             android:layout_marginTop="12dp" />
 
         <TextView
@@ -265,6 +265,117 @@
             android:background="#161B24"
             android:padding="10dp"
             android:text="Đa track: Sẵn sàng"
+            android:textColor="#9AA6B8"
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="CHUỖI HIỆU ỨNG DSP (EQ • COMP • DE-ESS • LIMITER)"
+            android:textColor="#10B981"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/eqValueText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="EQ (Trầm/Trung/Cao): 60%"
+            android:textColor="#F3F6FB"
+            android:textSize="12sp" />
+
+        <SeekBar
+            android:id="@+id/eqSeekBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100" />
+
+        <TextView
+            android:id="@+id/compValueText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Compressor (Nén giọng): 55%"
+            android:textColor="#F3F6FB"
+            android:textSize="12sp" />
+
+        <SeekBar
+            android:id="@+id/compSeekBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100" />
+
+        <TextView
+            android:id="@+id/deEssValueText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="De-esser (Giảm chói rít): 50%"
+            android:textColor="#F3F6FB"
+            android:textSize="12sp" />
+
+        <SeekBar
+            android:id="@+id/deEssSeekBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100" />
+
+        <TextView
+            android:id="@+id/limiterValueText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Limiter trần đỉnh: 92%"
+            android:textColor="#F3F6FB"
+            android:textSize="12sp" />
+
+        <SeekBar
+            android:id="@+id/limiterSeekBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="99" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnToggleDsp"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="DSP: BẬT" />
+
+            <Button
+                android:id="@+id/btnApplyDsp"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:backgroundTint="#10B981"
+                android:text="Áp dụng DSP"
+                android:textColor="#FFFFFF" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnPlayDsp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Nghe bản DSP Master" />
+
+        <TextView
+            android:id="@+id/dspStatusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="#161B24"
+            android:padding="10dp"
+            android:text="DSP: Sẵn sàng"
             android:textColor="#9AA6B8"
             android:textSize="12sp" />
 

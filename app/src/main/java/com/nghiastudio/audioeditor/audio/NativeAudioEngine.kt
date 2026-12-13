@@ -26,4 +26,13 @@ class NativeAudioEngine {
         outputWavPath: String,
         sampleRate: Int
     ): Boolean
+    external fun nativeApplyDspChainWav(
+        inputWavPath: String,
+        outputWavPath: String,
+        enabled: Boolean,
+        eqAmount: Float,
+        compressorAmount: Float,
+        deEsserAmount: Float,
+        limiterCeiling: Float
+    ): Boolean
 }
