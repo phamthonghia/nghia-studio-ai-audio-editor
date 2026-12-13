@@ -4,9 +4,9 @@
 #include <string>
 #include <vector>
 
-#include "wav_writer.h"
-#include "ai_denoiser.h"
-#include "track_mixer.h"
+#include "audio/wav_writer.h"
+#include "ai/ai_denoiser.h"
+#include "dsp/track_mixer.h"
 
 namespace {
 std::unique_ptr<nghiastudio::audio::SafeWavWriter> gWriter;
