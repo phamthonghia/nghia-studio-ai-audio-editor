@@ -160,17 +160,14 @@ int OfflineDenoiser::processWavFile(
     const float clarity = std::max(0.0f, std::min(1.0f, config.speechClarity));
     const float sr = static_cast<float>(wav.sampleRate > 0 ? wav.sampleRate : 44100);
 
-    // High-pass nhẹ (~85Hz) để giảm tiếng ù quạt/xe/máy móc tần số thấp
     const float hpFc = 85.0f;
     const float dt = 1.0f / sr;
     const float rc = 1.0f / (2.0f * 3.14159265f * hpFc);
     const float hpAlpha = rc / (rc + dt);
 
-    // Low-pass mềm để giảm nhiễu rít tần số cao khi mức lọc ồn cao
     const float lpFc = 7800.0f - nr * 2200.0f;
     const float lpAlpha = (2.0f * 3.14159265f * lpFc * dt) / (2.0f * 3.14159265f * lpFc * dt + 1.0f);
 
-    // Gate/floor động theo biên độ ngắn hạn để giảm tiếng ồn nền/tiếng vang nhỏ
     const float noiseFloorThreshold = 0.012f + nr * 0.045f;
     float env = 0.0f;
     float prevRaw = 0.0f;
@@ -183,20 +180,16 @@ int OfflineDenoiser::processWavFile(
         const float dry = static_cast<float>(wav.samples[i]) / 32768.0f;
         const float absVal = std::fabs(dry);
 
-        // Theo dõi bao tín hiệu nhanh/chậm
         const float coeff = (absVal > env) ? 0.08f : 0.0025f;
         env = env + coeff * (absVal - env);
 
-        // Lọc thông cao cắt ù nền
         const float hp = hpAlpha * (prevHp + dry - prevRaw);
         prevRaw = dry;
         prevHp = hp;
 
-        // Lọc thông thấp làm mượt nhiễu
         const float lp = prevLp + lpAlpha * (hp - prevLp);
         prevLp = lp;
 
-        // Hệ số giảm nhiễu nền khi tín hiệu nằm gần ngưỡng ồn nền
         float gain = 1.0f;
         if (env < noiseFloorThreshold) {
             const float ratio = env / std::max(1e-5f, noiseFloorThreshold);
@@ -204,11 +197,8 @@ int OfflineDenoiser::processWavFile(
             gain = (1.0f - nr) + nr * suppression;
         }
 
-        // Tăng nhẹ độ rõ dải giọng nói
         const float clarityBoost = 1.0f + clarity * 0.22f;
         const float wet = std::max(-1.0f, std::min(1.0f, lp * gain * clarityBoost));
-
-        // Hòa trộn theo mức lọc ồn (nr)
         out[i] = dry * (1.0f - nr * 0.85f) + wet * (nr * 0.85f + 0.15f);
     }
 
