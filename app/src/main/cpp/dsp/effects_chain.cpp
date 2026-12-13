@@ -42,6 +42,26 @@ struct Biquad {
         a2 = na2 / na0;
     }
 
+    void setLowPass(double sr, double freq, double q) {
+        const double w0 = 2.0 * 3.14159265358979323846 * freq / sr;
+        const double cosW0 = std::cos(w0);
+        const double sinW0 = std::sin(w0);
+        const double alpha = sinW0 / (2.0 * std::max(0.1, q));
+
+        const double nb0 = (1.0 - cosW0) * 0.5;
+        const double nb1 = 1.0 - cosW0;
+        const double nb2 = (1.0 - cosW0) * 0.5;
+        const double na0 = 1.0 + alpha;
+        const double na1 = -2.0 * cosW0;
+        const double na2 = 1.0 - alpha;
+
+        b0 = nb0 / na0;
+        b1 = nb1 / na0;
+        b2 = nb2 / na0;
+        a1 = na1 / na0;
+        a2 = na2 / na0;
+    }
+
     float process(float in) {
         const double x = static_cast<double>(in);
         const double y = b0 * x + z1;
@@ -165,15 +185,20 @@ bool EffectsChain::processWavFile(
     const float compAmt = std::max(0.0f, std::min(1.0f, config.compressorAmount));
     const float deEssAmt = std::max(0.0f, std::min(1.0f, config.deEsserAmount));
     const float ceiling = std::max(0.5f, std::min(0.99f, config.limiterCeiling));
+    const float buzzAmt = std::max(0.0f, std::min(1.0f, config.buzzAmount));
 
-    Biquad lowShelf, midPresence, highAir, sibilanceBand;
+    Biquad lowShelf, midPresence, highAir, sibilanceBand, buzzSmoothLp;
     lowShelf.setPeaking(sr, 130.0, 0.8, eqAmt * 2.5);
     midPresence.setPeaking(sr, 2800.0, 1.2, eqAmt * 4.0);
     highAir.setPeaking(sr, 7500.0, 1.0, eqAmt * 1.5 - deEssAmt * 2.0);
     sibilanceBand.setPeaking(sr, 6400.0, 2.2, 0.0);
 
+    const double lpCutoff = std::max(3800.0, 10500.0 - static_cast<double>(buzzAmt) * 5500.0);
+    buzzSmoothLp.setLowPass(sr, lpCutoff, 0.75);
+
     float compEnv = 0.0f;
     float sibilanceEnv = 0.0f;
+    float floorEnv = 0.0f;
     std::vector<float> out(wav.samples.size(), 0.0f);
 
     const float threshold = 0.28f - compAmt * 0.14f;
@@ -183,47 +208,59 @@ bool EffectsChain::processWavFile(
 
     for (size_t i = 0; i < wav.samples.size(); ++i) {
         float x = static_cast<float>(wav.samples[i]) / 32768.0f;
-        if (!config.enabled) {
-            out[i] = x;
-            continue;
+        if (config.enabled) {
+            x = lowShelf.process(x);
+            x = midPresence.process(x);
+            x = highAir.process(x);
+
+            const float sibSample = std::fabs(sibilanceBand.process(x));
+            const float sibCoeff = (sibSample > sibilanceEnv) ? 0.18f : 0.012f;
+            sibilanceEnv = sibilanceEnv + sibCoeff * (sibSample - sibilanceEnv);
+            if (deEssAmt > 0.01f && sibilanceEnv > sibThreshold) {
+                const float excess = (sibilanceEnv - sibThreshold) / std::max(1e-4f, 1.0f - sibThreshold);
+                const float atten = 1.0f - std::min(0.82f, excess * deEssAmt * 0.95f);
+                x *= atten;
+            }
+
+            const float absX = std::fabs(x);
+            const float compCoeff = (absX > compEnv) ? 0.05f : 0.003f;
+            compEnv = compEnv + compCoeff * (absX - compEnv);
+            float gain = makeupGain;
+            if (compAmt > 0.01f && compEnv > threshold) {
+                const float compressedEnv = threshold + (compEnv - threshold) / ratio;
+                gain *= (compressedEnv / std::max(1e-5f, compEnv));
+            }
+            x *= gain;
+
+            if (x > ceiling) {
+                const float over = (x - ceiling) / std::max(1e-4f, 1.0f - ceiling);
+                x = ceiling + (1.0f - ceiling) * std::tanh(over);
+            } else if (x < -ceiling) {
+                const float over = (-x - ceiling) / std::max(1e-4f, 1.0f - ceiling);
+                x = -ceiling - (1.0f - ceiling) * std::tanh(over);
+            }
+            x = std::max(-ceiling, std::min(ceiling, x));
         }
 
-        // 1. EQ 3 dải
-        x = lowShelf.process(x);
-        x = midPresence.process(x);
-        x = highAir.process(x);
+        // Mục riêng: Giảm mè (làm mượt dải cao + hạ nền mè mè nhẹ trong khoảng lặng)
+        if (config.buzzEnabled) {
+            const float lpOut = buzzSmoothLp.process(x);
+            const float blend = 0.35f + buzzAmt * 0.55f;
+            x = x * (1.0f - blend) + lpOut * blend;
 
-        // 2. De-esser giảm tiếng rít / mè mè dải cao
-        const float sibSample = std::fabs(sibilanceBand.process(x));
-        const float sibCoeff = (sibSample > sibilanceEnv) ? 0.18f : 0.012f;
-        sibilanceEnv = sibilanceEnv + sibCoeff * (sibSample - sibilanceEnv);
-        if (deEssAmt > 0.01f && sibilanceEnv > sibThreshold) {
-            const float excess = (sibilanceEnv - sibThreshold) / std::max(1e-4f, 1.0f - sibThreshold);
-            const float atten = 1.0f - std::min(0.82f, excess * deEssAmt * 0.95f);
-            x *= atten;
+            const float mag = std::fabs(x);
+            const float fCoeff = (mag > floorEnv) ? 0.04f : 0.004f;
+            floorEnv = floorEnv + fCoeff * (mag - floorEnv);
+            const float gateFloor = 0.015f + buzzAmt * 0.035f;
+            if (floorEnv < gateFloor) {
+                const float ratioFloor = floorEnv / std::max(1e-5f, gateFloor);
+                const float attenFloor = (1.0f - buzzAmt * 0.75f) + (buzzAmt * 0.75f) * ratioFloor;
+                x *= std::max(0.15f, std::min(1.0f, attenFloor));
+            }
+            x = std::max(-ceiling, std::min(ceiling, x));
         }
 
-        // 3. Compressor dải động
-        const float absX = std::fabs(x);
-        const float compCoeff = (absX > compEnv) ? 0.05f : 0.003f;
-        compEnv = compEnv + compCoeff * (absX - compEnv);
-        float gain = makeupGain;
-        if (compAmt > 0.01f && compEnv > threshold) {
-            const float compressedEnv = threshold + (compEnv - threshold) / ratio;
-            gain *= (compressedEnv / std::max(1e-5f, compEnv));
-        }
-        x *= gain;
-
-        // 4. Limiter chặn đỉnh
-        if (x > ceiling) {
-            const float over = (x - ceiling) / std::max(1e-4f, 1.0f - ceiling);
-            x = ceiling + (1.0f - ceiling) * std::tanh(over);
-        } else if (x < -ceiling) {
-            const float over = (-x - ceiling) / std::max(1e-4f, 1.0f - ceiling);
-            x = -ceiling - (1.0f - ceiling) * std::tanh(over);
-        }
-
-        out[i] = std::max(-ceiling, std::min(ceiling, x));
+        out[i] = x;
     }
 
     return writeWav(outputWavPath, wav.sampleRate, wav.channels, out);

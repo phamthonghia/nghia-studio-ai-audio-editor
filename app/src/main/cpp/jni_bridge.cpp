@@ -186,7 +186,9 @@ Java_com_nghiastudio_audioeditor_audio_NativeAudioEngine_nativeApplyDspChainWav(
         jfloat eqAmount,
         jfloat compressorAmount,
         jfloat deEsserAmount,
-        jfloat limiterCeiling) {
+        jfloat limiterCeiling,
+        jboolean buzzEnabled,
+        jfloat buzzAmount) {
     if (jInputWav == nullptr || jOutputWav == nullptr) return JNI_FALSE;
     const char* cIn = env->GetStringUTFChars(jInputWav, nullptr);
     const char* cOut = env->GetStringUTFChars(jOutputWav, nullptr);
@@ -207,6 +209,8 @@ Java_com_nghiastudio_audioeditor_audio_NativeAudioEngine_nativeApplyDspChainWav(
     cfg.compressorAmount = compressorAmount;
     cfg.deEsserAmount = deEsserAmount;
     cfg.limiterCeiling = limiterCeiling;
+    cfg.buzzEnabled = (buzzEnabled == JNI_TRUE);
+    cfg.buzzAmount = buzzAmount;
 
     return nghiastudio::dsp::EffectsChain::processWavFile(inPath, outPath, cfg)
         ? JNI_TRUE

@@ -33,6 +33,8 @@ class NativeAudioEngine {
         eqAmount: Float,
         compressorAmount: Float,
         deEsserAmount: Float,
-        limiterCeiling: Float
+        limiterCeiling: Float,
+        buzzEnabled: Boolean,
+        buzzAmount: Float
     ): Boolean
 }

@@ -337,6 +337,28 @@
             android:layout_height="wrap_content"
             android:max="99" />
 
+        <TextView
+            android:id="@+id/buzzValueText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Mức giảm mè (mục riêng): 60%"
+            android:textColor="#38BDF8"
+            android:textSize="12sp" />
+
+        <SeekBar
+            android:id="@+id/buzzSeekBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="100" />
+
+        <Button
+            android:id="@+id/btnToggleBuzz"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Giảm mè: TẮT" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

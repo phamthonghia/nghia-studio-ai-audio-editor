@@ -50,6 +50,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var compValueText: TextView
     private lateinit var deEssValueText: TextView
     private lateinit var limiterValueText: TextView
+    private lateinit var buzzValueText: TextView
 
     private lateinit var noiseSeekBar: SeekBar
     private lateinit var claritySeekBar: SeekBar
@@ -61,6 +62,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var compSeekBar: SeekBar
     private lateinit var deEssSeekBar: SeekBar
     private lateinit var limiterSeekBar: SeekBar
+    private lateinit var buzzSeekBar: SeekBar
 
     private lateinit var btnStart: Button
     private lateinit var btnPause: Button
@@ -72,6 +74,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnMixTracks: Button
     private lateinit var btnPlayMix: Button
     private lateinit var btnToggleDsp: Button
+    private lateinit var btnToggleBuzz: Button
     private lateinit var btnApplyDsp: Button
     private lateinit var btnPlayDsp: Button
 
@@ -91,6 +94,7 @@ class MainActivity : AppCompatActivity() {
     private var dspMasterFile: File? = null
     private var playCleanedVersion = false
     private var dspEnabled = true
+    private var buzzEnabled = false
 
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -151,6 +155,7 @@ class MainActivity : AppCompatActivity() {
         compValueText = findViewById(R.id.compValueText)
         deEssValueText = findViewById(R.id.deEssValueText)
         limiterValueText = findViewById(R.id.limiterValueText)
+        buzzValueText = findViewById(R.id.buzzValueText)
 
         noiseSeekBar = findViewById(R.id.noiseSeekBar)
         claritySeekBar = findViewById(R.id.claritySeekBar)
@@ -162,6 +167,7 @@ class MainActivity : AppCompatActivity() {
         compSeekBar = findViewById(R.id.compSeekBar)
         deEssSeekBar = findViewById(R.id.deEssSeekBar)
         limiterSeekBar = findViewById(R.id.limiterSeekBar)
+        buzzSeekBar = findViewById(R.id.buzzSeekBar)
 
         btnStart = findViewById(R.id.btnStart)
         btnPause = findViewById(R.id.btnPause)
@@ -173,6 +179,7 @@ class MainActivity : AppCompatActivity() {
         btnMixTracks = findViewById(R.id.btnMixTracks)
         btnPlayMix = findViewById(R.id.btnPlayMix)
         btnToggleDsp = findViewById(R.id.btnToggleDsp)
+        btnToggleBuzz = findViewById(R.id.btnToggleBuzz)
         btnApplyDsp = findViewById(R.id.btnApplyDsp)
         btnPlayDsp = findViewById(R.id.btnPlayDsp)
 
@@ -186,9 +193,11 @@ class MainActivity : AppCompatActivity() {
         compSeekBar.progress = 55
         deEssSeekBar.progress = 65
         limiterSeekBar.progress = 92
+        buzzSeekBar.progress = 60
         updateSliderLabels()
         updateTrackSummary()
         updateDspToggleLabel()
+        updateBuzzToggleLabel()
 
         val seekListener = object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -200,7 +209,7 @@ class MainActivity : AppCompatActivity() {
         listOf(
             noiseSeekBar, claritySeekBar, voiceVolSeekBar,
             bgmVolSeekBar, bgmOffsetSeekBar, bgmFadeSeekBar,
-            eqSeekBar, compSeekBar, deEssSeekBar, limiterSeekBar
+            eqSeekBar, compSeekBar, deEssSeekBar, limiterSeekBar, buzzSeekBar
         ).forEach { it.setOnSeekBarChangeListener(seekListener) }
 
         btnStart.setOnClickListener {
@@ -232,6 +241,10 @@ class MainActivity : AppCompatActivity() {
             dspEnabled = !dspEnabled
             updateDspToggleLabel()
         }
+        btnToggleBuzz.setOnClickListener {
+            buzzEnabled = !buzzEnabled
+            updateBuzzToggleLabel()
+        }
         btnApplyDsp.setOnClickListener { applyDspChain() }
         btnPlayDsp.setOnClickListener { playDspFile() }
 
@@ -256,10 +269,15 @@ class MainActivity : AppCompatActivity() {
         deEssValueText.text = "De-esser (Giảm chói rít): ${deEssSeekBar.progress}%"
         val ceilVal = limiterSeekBar.progress.coerceIn(50, 99)
         limiterValueText.text = "Limiter trần đỉnh: $ceilVal%"
+        buzzValueText.text = "Mức giảm mè (mục riêng): ${buzzSeekBar.progress}%"
     }
 
     private fun updateDspToggleLabel() {
         btnToggleDsp.text = if (dspEnabled) "DSP: BẬT" else "DSP: TẮT"
+    }
+
+    private fun updateBuzzToggleLabel() {
+        btnToggleBuzz.text = if (buzzEnabled) "Giảm mè: BẬT" else "Giảm mè: TẮT"
     }
 
     private fun updateTrackSummary() {
@@ -541,6 +559,8 @@ class MainActivity : AppCompatActivity() {
         val ceiling = limiterSeekBar.progress.coerceIn(50, 99) / 100f
 
         thread(start = true) {
+            val buzzFlag = buzzEnabled
+            val buzzAmt = buzzSeekBar.progress / 100f
             val ok = nativeEngine.nativeApplyDspChainWav(
                 inputWav.absolutePath,
                 outWav.absolutePath,
@@ -548,14 +568,16 @@ class MainActivity : AppCompatActivity() {
                 eqAmt,
                 compAmt,
                 deEssAmt,
-                ceiling
+                ceiling,
+                buzzFlag,
+                buzzAmt
             )
             runOnUiThread {
                 btnApplyDsp.isEnabled = true
                 if (ok && outWav.exists()) {
                     dspMasterFile = outWav
                     dspStatusText.text =
-                        "DSP: Xong (${if (enabledFlag) "BẬT" else "TẮT"}) -> ${outWav.name} (${outWav.length()} bytes)"
+                        "DSP: Xong (DSP:${if (enabledFlag) "BẬT" else "TẮT"} | Giảm mè:${if (buzzEnabled) "BẬT" else "TẮT"}) -> ${outWav.name} (${outWav.length()} bytes)"
                     updateButtonsState(
                         recording = false,
                         hasSaved = true,
@@ -623,6 +645,7 @@ class MainActivity : AppCompatActivity() {
         btnMixTracks.isEnabled = !recording && hasSaved
         btnPlayMix.isEnabled = !recording && hasMix
         btnToggleDsp.isEnabled = !recording
+        btnToggleBuzz.isEnabled = !recording
         btnApplyDsp.isEnabled = !recording && hasSaved
         btnPlayDsp.isEnabled = !recording && hasDsp
     }
