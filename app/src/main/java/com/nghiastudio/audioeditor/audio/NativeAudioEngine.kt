@@ -15,4 +15,15 @@ class NativeAudioEngine {
         noiseReduction: Float,
         speechClarity: Float
     ): Int
+    external fun nativeMixTracksToWav(
+        pcmPaths: Array<String>,
+        gains: FloatArray,
+        offsetsSec: FloatArray,
+        trimStartsSec: FloatArray,
+        trimEndsSec: FloatArray,
+        fadeInsSec: FloatArray,
+        fadeOutsSec: FloatArray,
+        outputWavPath: String,
+        sampleRate: Int
+    ): Boolean
 }
