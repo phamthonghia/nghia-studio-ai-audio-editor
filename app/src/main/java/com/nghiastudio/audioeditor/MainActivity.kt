@@ -38,18 +38,29 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lastFileText: TextView
     private lateinit var aiStatusText: TextView
     private lateinit var trackSummaryText: TextView
+    private lateinit var dspStatusText: TextView
+
     private lateinit var noiseValueText: TextView
     private lateinit var clarityValueText: TextView
     private lateinit var voiceVolText: TextView
     private lateinit var bgmVolText: TextView
     private lateinit var bgmOffsetText: TextView
     private lateinit var bgmFadeText: TextView
+    private lateinit var eqValueText: TextView
+    private lateinit var compValueText: TextView
+    private lateinit var deEssValueText: TextView
+    private lateinit var limiterValueText: TextView
+
     private lateinit var noiseSeekBar: SeekBar
     private lateinit var claritySeekBar: SeekBar
     private lateinit var voiceVolSeekBar: SeekBar
     private lateinit var bgmVolSeekBar: SeekBar
     private lateinit var bgmOffsetSeekBar: SeekBar
     private lateinit var bgmFadeSeekBar: SeekBar
+    private lateinit var eqSeekBar: SeekBar
+    private lateinit var compSeekBar: SeekBar
+    private lateinit var deEssSeekBar: SeekBar
+    private lateinit var limiterSeekBar: SeekBar
 
     private lateinit var btnStart: Button
     private lateinit var btnPause: Button
@@ -60,6 +71,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnPickBgm: Button
     private lateinit var btnMixTracks: Button
     private lateinit var btnPlayMix: Button
+    private lateinit var btnToggleDsp: Button
+    private lateinit var btnApplyDsp: Button
+    private lateinit var btnPlayDsp: Button
 
     private var audioRecord: AudioRecord? = null
     private var recordingThread: Thread? = null
@@ -74,7 +88,9 @@ class MainActivity : AppCompatActivity() {
     private var bgmLabel: String = "Chưa chọn nhạc nền"
     private var extraTrackCount: Int = 0
     private var mixedFile: File? = null
+    private var dspMasterFile: File? = null
     private var playCleanedVersion = false
+    private var dspEnabled = true
 
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -123,12 +139,18 @@ class MainActivity : AppCompatActivity() {
         lastFileText = findViewById(R.id.lastFileText)
         aiStatusText = findViewById(R.id.aiStatusText)
         trackSummaryText = findViewById(R.id.trackSummaryText)
+        dspStatusText = findViewById(R.id.dspStatusText)
+
         noiseValueText = findViewById(R.id.noiseValueText)
         clarityValueText = findViewById(R.id.clarityValueText)
         voiceVolText = findViewById(R.id.voiceVolText)
         bgmVolText = findViewById(R.id.bgmVolText)
         bgmOffsetText = findViewById(R.id.bgmOffsetText)
         bgmFadeText = findViewById(R.id.bgmFadeText)
+        eqValueText = findViewById(R.id.eqValueText)
+        compValueText = findViewById(R.id.compValueText)
+        deEssValueText = findViewById(R.id.deEssValueText)
+        limiterValueText = findViewById(R.id.limiterValueText)
 
         noiseSeekBar = findViewById(R.id.noiseSeekBar)
         claritySeekBar = findViewById(R.id.claritySeekBar)
@@ -136,6 +158,10 @@ class MainActivity : AppCompatActivity() {
         bgmVolSeekBar = findViewById(R.id.bgmVolSeekBar)
         bgmOffsetSeekBar = findViewById(R.id.bgmOffsetSeekBar)
         bgmFadeSeekBar = findViewById(R.id.bgmFadeSeekBar)
+        eqSeekBar = findViewById(R.id.eqSeekBar)
+        compSeekBar = findViewById(R.id.compSeekBar)
+        deEssSeekBar = findViewById(R.id.deEssSeekBar)
+        limiterSeekBar = findViewById(R.id.limiterSeekBar)
 
         btnStart = findViewById(R.id.btnStart)
         btnPause = findViewById(R.id.btnPause)
@@ -146,6 +172,9 @@ class MainActivity : AppCompatActivity() {
         btnPickBgm = findViewById(R.id.btnPickBgm)
         btnMixTracks = findViewById(R.id.btnMixTracks)
         btnPlayMix = findViewById(R.id.btnPlayMix)
+        btnToggleDsp = findViewById(R.id.btnToggleDsp)
+        btnApplyDsp = findViewById(R.id.btnApplyDsp)
+        btnPlayDsp = findViewById(R.id.btnPlayDsp)
 
         noiseSeekBar.progress = 75
         claritySeekBar.progress = 65
@@ -153,8 +182,13 @@ class MainActivity : AppCompatActivity() {
         bgmVolSeekBar.progress = 30
         bgmOffsetSeekBar.progress = 0
         bgmFadeSeekBar.progress = 15
+        eqSeekBar.progress = 60
+        compSeekBar.progress = 55
+        deEssSeekBar.progress = 65
+        limiterSeekBar.progress = 92
         updateSliderLabels()
         updateTrackSummary()
+        updateDspToggleLabel()
 
         val seekListener = object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -165,7 +199,8 @@ class MainActivity : AppCompatActivity() {
         }
         listOf(
             noiseSeekBar, claritySeekBar, voiceVolSeekBar,
-            bgmVolSeekBar, bgmOffsetSeekBar, bgmFadeSeekBar
+            bgmVolSeekBar, bgmOffsetSeekBar, bgmFadeSeekBar,
+            eqSeekBar, compSeekBar, deEssSeekBar, limiterSeekBar
         ).forEach { it.setOnSeekBarChangeListener(seekListener) }
 
         btnStart.setOnClickListener {
@@ -193,8 +228,20 @@ class MainActivity : AppCompatActivity() {
         btnPickBgm.setOnClickListener { pickBgmLauncher.launch("audio/*") }
         btnMixTracks.setOnClickListener { mixAllTracks() }
         btnPlayMix.setOnClickListener { playMixedFile() }
+        btnToggleDsp.setOnClickListener {
+            dspEnabled = !dspEnabled
+            updateDspToggleLabel()
+        }
+        btnApplyDsp.setOnClickListener { applyDspChain() }
+        btnPlayDsp.setOnClickListener { playDspFile() }
 
-        updateButtonsState(recording = false, hasSaved = false, hasCleaned = false, hasMix = false)
+        updateButtonsState(
+            recording = false,
+            hasSaved = false,
+            hasCleaned = false,
+            hasMix = false,
+            hasDsp = false
+        )
     }
 
     private fun updateSliderLabels() {
@@ -204,6 +251,15 @@ class MainActivity : AppCompatActivity() {
         bgmVolText.text = "Âm lượng nhạc nền: ${bgmVolSeekBar.progress}%"
         bgmOffsetText.text = "Vào nhạc nền sau: ${(bgmOffsetSeekBar.progress / 10f)}s"
         bgmFadeText.text = "Fade In/Out nhạc nền: ${(bgmFadeSeekBar.progress / 10f)}s"
+        eqValueText.text = "EQ (Trầm/Trung/Cao): ${eqSeekBar.progress}%"
+        compValueText.text = "Compressor (Nén giọng): ${compSeekBar.progress}%"
+        deEssValueText.text = "De-esser (Giảm chói rít): ${deEssSeekBar.progress}%"
+        val ceilVal = limiterSeekBar.progress.coerceIn(50, 99)
+        limiterValueText.text = "Limiter trần đỉnh: $ceilVal%"
+    }
+
+    private fun updateDspToggleLabel() {
+        btnToggleDsp.text = if (dspEnabled) "DSP: BẬT" else "DSP: TẮT"
     }
 
     private fun updateTrackSummary() {
@@ -213,7 +269,7 @@ class MainActivity : AppCompatActivity() {
             lastSavedFile?.name ?: "Chưa có bản ghi"
         }
         trackSummaryText.text =
-            "Track 1 (Giọng): $mainSource /vert{} Track 2:$bgmLabel | Track phụ: $extraTrackCount"
+            "Track 1 (Giọng): $mainSource \vert{} Track 2:$bgmLabel | Track phụ: $extraTrackCount"
     }
 
     private fun startRecordingInternal() {
@@ -256,7 +312,8 @@ class MainActivity : AppCompatActivity() {
             recording = true,
             hasSaved = lastSavedFile != null,
             hasCleaned = cleanedFile != null,
-            hasMix = mixedFile != null
+            hasMix = mixedFile != null,
+            hasDsp = dspMasterFile != null
         )
         statusText.text = "Trạng thái: Đang ghi âm (44.1kHz PCM 16-bit)"
 
@@ -307,7 +364,8 @@ class MainActivity : AppCompatActivity() {
             recording = false,
             hasSaved = lastSavedFile != null,
             hasCleaned = false,
-            hasMix = mixedFile != null
+            hasMix = mixedFile != null,
+            hasDsp = dspMasterFile != null
         )
     }
 
@@ -345,7 +403,8 @@ class MainActivity : AppCompatActivity() {
                         recording = false,
                         hasSaved = true,
                         hasCleaned = true,
-                        hasMix = mixedFile != null
+                        hasMix = mixedFile != null,
+                        hasDsp = dspMasterFile != null
                     )
                 } else {
                     aiStatusText.text = "AI Lọc ồn: Không thể xử lý tệp WAV."
@@ -391,7 +450,8 @@ class MainActivity : AppCompatActivity() {
         val bgmGain = bgmVolSeekBar.progress / 100f
         val bgmOffset = bgmOffsetSeekBar.progress / 10f
         val bgmFade = bgmFadeSeekBar.progress / 10f
-        val hasBgm = bgmPcmFile?.exists() == true
+        val validBgm = bgmPcmFile?.takeIf { it.exists() && it.length() >= 2 }
+        val hasBgm = validBgm != null
 
         thread(start = true) {
             val voiceOk = AudioDecoderHelper.convertWavMonoPcm16ToRaw(voiceSource, voicePcm)
@@ -411,8 +471,8 @@ class MainActivity : AppCompatActivity() {
             val fadesIn = mutableListOf(0.05f)
             val fadesOut = mutableListOf(0.05f)
 
-            if (hasBgm && bgmPcmFile != null) {
-                paths.add(bgmPcmFile!!.absolutePath)
+            if (hasBgm && validBgm != null) {
+                paths.add(validBgm.absolutePath)
                 gains.add(bgmGain)
                 offsets.add(bgmOffset)
                 trimsStart.add(0f)
@@ -438,6 +498,10 @@ class MainActivity : AppCompatActivity() {
                 if (ok && outWav.exists()) {
                     mixedFile = outWav
                     extraTrackCount = if (hasBgm) 1 else 0
+                    if (!hasBgm) {
+                        bgmLabel = "Chưa có nhạc nền hợp lệ"
+                        updateTrackSummary()
+                    }
                     val bgmNote = if (hasBgm) "CÓ nhạc nền (${bgmVolSeekBar.progress}%)" else "CHƯA CÓ nhạc nền"
                     trackSummaryText.text =
                         "Đa track: Đã trộn ($bgmNote) -> ${outWav.name} (${outWav.length()} bytes)"
@@ -445,10 +509,62 @@ class MainActivity : AppCompatActivity() {
                         recording = false,
                         hasSaved = true,
                         hasCleaned = cleanedFile != null,
-                        hasMix = true
+                        hasMix = true,
+                        hasDsp = dspMasterFile != null
                     )
                 } else {
                     trackSummaryText.text = "Đa track: Trộn đa track thất bại."
+                }
+            }
+        }
+    }
+
+    private fun applyDspChain() {
+        val inputWav = when {
+            mixedFile?.exists() == true -> mixedFile
+            playCleanedVersion && cleanedFile?.exists() == true -> cleanedFile
+            else -> lastSavedFile
+        }
+        if (inputWav == null || !inputWav.exists()) {
+            dspStatusText.text = "DSP: Cần có bản ghi WAV hoặc bản trộn để xử lý."
+            return
+        }
+
+        btnApplyDsp.isEnabled = false
+        dspStatusText.text = "DSP: Đang chạy chuỗi EQ + Compressor + De-esser + Limiter..."
+
+        val outWav = File(filesDir, "dsp/nghia_studio_dsp_master.wav").apply { parentFile?.mkdirs() }
+        val enabledFlag = dspEnabled
+        val eqAmt = eqSeekBar.progress / 100f
+        val compAmt = compSeekBar.progress / 100f
+        val deEssAmt = deEssSeekBar.progress / 100f
+        val ceiling = limiterSeekBar.progress.coerceIn(50, 99) / 100f
+
+        thread(start = true) {
+            val ok = nativeEngine.nativeApplyDspChainWav(
+                inputWav.absolutePath,
+                outWav.absolutePath,
+                enabledFlag,
+                eqAmt,
+                compAmt,
+                deEssAmt,
+                ceiling
+            )
+            runOnUiThread {
+                btnApplyDsp.isEnabled = true
+                if (ok && outWav.exists()) {
+                    dspMasterFile = outWav
+                    dspStatusText.text =
+                        "DSP: Xong (${if (enabledFlag) "BẬT" else "TẮT"}) -> ${outWav.name} (${outWav.length()} bytes)"
+                    updateButtonsState(
+                        recording = false,
+                        hasSaved = true,
+                        hasCleaned = cleanedFile != null,
+                        hasMix = mixedFile != null,
+                        hasDsp = true
+                    )
+                } else {
+                    dspStatusText.text = "DSP: Xử lý chuỗi hiệu ứng thất bại."
                 }
             }
         }
@@ -470,13 +586,19 @@ class MainActivity : AppCompatActivity() {
         playAudioFile(target, "BẢN TRỘN ĐA TRACK")
     }
 
+    private fun playDspFile() {
+        val target = dspMasterFile ?: return
+        if (!target.exists()) return
+        playAudioFile(target, "BẢN DSP MASTER")
+    }
+
     private fun playAudioFile(file: File, label: String) {
         mediaPlayer?.release()
         mediaPlayer = MediaPlayer().apply {
             setDataSource(file.absolutePath)
             prepare()
             start()
-            statusText.text = "Trạng thái: Đang phát [$label]${file.name}"
+            statusText.text = "Trạng thái: Đang phát [$label] ${file.name}"
             setOnCompletionListener {
                 statusText.text = "Trạng thái: Phát xong [$label]"
             }
@@ -487,7 +609,8 @@ class MainActivity : AppCompatActivity() {
         recording: Boolean,
         hasSaved: Boolean,
         hasCleaned: Boolean,
-        hasMix: Boolean
+        hasMix: Boolean,
+        hasDsp: Boolean
     ) {
         btnStart.isEnabled = !recording
         btnPause.isEnabled = recording
@@ -499,6 +622,9 @@ class MainActivity : AppCompatActivity() {
         btnPickBgm.isEnabled = !recording
         btnMixTracks.isEnabled = !recording && hasSaved
         btnPlayMix.isEnabled = !recording && hasMix
+        btnToggleDsp.isEnabled = !recording
+        btnApplyDsp.isEnabled = !recording && hasSaved
+        btnPlayDsp.isEnabled = !recording && hasDsp
     }
 
     override fun onDestroy() {
