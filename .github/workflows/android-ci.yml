@@ -1,0 +1,21 @@
+name: Nghia Studio Android CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-preview-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Preview HTML exists
+        run: |
+          ls -la
+          test -f preview/index.html
+          echo "preview/index.html verified."
