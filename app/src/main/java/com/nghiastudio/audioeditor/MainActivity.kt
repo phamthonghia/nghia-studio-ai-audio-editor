@@ -92,12 +92,15 @@ class MainActivity : AppCompatActivity() {
         thread(start = true) {
             val ok = AudioDecoderHelper.decodeUriToMonoPcm16(this, uri, outPcm, sampleRate)
             runOnUiThread {
-                if (ok) {
+                if (ok && outPcm.exists() && outPcm.length() > 0) {
                     bgmPcmFile = outPcm
-                    bgmLabel = "Nhạc nền đã nạp (${outPcm.length()} bytes PCM)"
+                    val secApprox = outPcm.length() / (44100.0 * 2.0)
+                    bgmLabel = String.format(Locale.US, "Nhạc nền OK (%.1fs)", secApprox)
                     updateTrackSummary()
                 } else {
-                    trackSummaryText.text = "Đa track: Không thể giải mã tệp âm thanh đã chọn."
+                    bgmPcmFile = null
+                    bgmLabel = "Lỗi giải mã nhạc nền"
+                    trackSummaryText.text = "Đa track: Không giải mã được tệp nhạc nền này, hãy thử tệp MP3/WAV khác."
                 }
             }
         }
@@ -435,8 +438,9 @@ class MainActivity : AppCompatActivity() {
                 if (ok && outWav.exists()) {
                     mixedFile = outWav
                     extraTrackCount = if (hasBgm) 1 else 0
+                    val bgmNote = if (hasBgm) "CÓ nhạc nền (${bgmVolSeekBar.progress}%)" else "CHƯA CÓ nhạc nền"
                     trackSummaryText.text =
-                        "Đa track: Đã trộn xong -> ${outWav.name} (${outWav.length()} bytes)"
+                        "Đa track: Đã trộn ($bgmNote) -> ${outWav.name} (${outWav.length()} bytes)"
                     updateButtonsState(
                         recording = false,
                         hasSaved = true,
