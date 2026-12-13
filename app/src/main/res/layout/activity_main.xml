@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootScrollView"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#0E1117"
@@ -22,14 +23,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="Giai đoạn 1: Ghi âm WAV an toàn &amp; Sóng âm thời gian thực (Kotlin + C++)"
+            android:text="Giai đoạn 2: Ghi âm WAV + AI Lọc tiếng ồn ngoại tuyến &amp; So sánh Trước/Sau"
             android:textColor="#9AA6B8"
             android:textSize="13sp" />
 
         <com.nghiastudio.audioeditor.ui.record.WaveformView
             android:id="@+id/waveformView"
             android:layout_width="match_parent"
-            android:layout_height="140dp"
+            android:layout_height="130dp"
             android:layout_marginTop="14dp" />
 
         <TextView
@@ -50,7 +51,7 @@
             android:layout_marginTop="8dp"
             android:background="#161B24"
             android:padding="12dp"
-            android:text="Bản ghi đã lưu: Chưa có"
+            android:text="Bản gốc: Chưa có"
             android:textColor="#9AA6B8"
             android:textSize="12sp" />
 
@@ -84,12 +85,79 @@
                 android:text="Lưu" />
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/noiseValueText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Mức lọc ồn: 75%"
+            android:textColor="#F3F6FB"
+            android:textSize="13sp" />
+
+        <SeekBar
+            android:id="@+id/noiseSeekBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:max="100" />
+
+        <TextView
+            android:id="@+id/clarityValueText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Làm rõ giọng nói: 65%"
+            android:textColor="#F3F6FB"
+            android:textSize="13sp" />
+
+        <SeekBar
+            android:id="@+id/claritySeekBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:max="100" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnAiClean"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:backgroundTint="#10B981"
+                android:text="AI CLEAN"
+                android:textColor="#FFFFFF" />
+
+            <Button
+                android:id="@+id/btnCompareAB"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="So sánh: GỐC (A)" />
+        </LinearLayout>
+
         <Button
             android:id="@+id/btnPlayLast"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="Nghe lại bản ghi vừa lưu" />
+            android:text="Nghe bản đang chọn (Gốc / Sau lọc)" />
+
+        <TextView
+            android:id="@+id/aiStatusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="#161B24"
+            android:padding="12dp"
+            android:text="AI Lọc ồn: Sẵn sàng"
+            android:textColor="#9AA6B8"
+            android:textSize="12sp" />
 
     </LinearLayout>
 </ScrollView>

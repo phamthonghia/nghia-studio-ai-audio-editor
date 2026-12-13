@@ -5,6 +5,7 @@ add_library(
     nghiastudio_dsp
     SHARED
     audio/wav_writer.cpp
+    ai/ai_denoiser.cpp
     jni_bridge.cpp
 )
 
@@ -14,6 +15,7 @@ target_include_directories(
     nghiastudio_dsp
     PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/audio
+    ${CMAKE_CURRENT_SOURCE_DIR}/ai
 )
 
 target_link_libraries(

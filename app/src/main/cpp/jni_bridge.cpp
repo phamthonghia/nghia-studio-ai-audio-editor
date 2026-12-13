@@ -4,9 +4,11 @@
 #include <string>
 
 #include "wav_writer.h"
+#include "ai_denoiser.h"
 
 namespace {
 std::unique_ptr<nghiastudio::audio::SafeWavWriter> gWriter;
+nghiastudio::ai::OfflineDenoiser gDenoiser;
 }
 
 extern "C" {
@@ -72,6 +74,53 @@ Java_com_nghiastudio_audioeditor_audio_NativeAudioEngine_nativeFlushAndStopWav(
     gWriter->close();
     gWriter.reset();
     return JNI_TRUE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_nghiastudio_audioeditor_audio_NativeAudioEngine_nativeLoadAiModel(
+        JNIEnv* env,
+        jobject /* thiz */,
+        jstring jModelPath) {
+    if (jModelPath == nullptr) {
+        return gDenoiser.loadModel("") ? JNI_TRUE : JNI_FALSE;
+    }
+    const char* cPath = env->GetStringUTFChars(jModelPath, nullptr);
+    if (cPath == nullptr) {
+        return JNI_FALSE;
+    }
+    std::string path(cPath);
+    env->ReleaseStringUTFChars(jModelPath, cPath);
+    return gDenoiser.loadModel(path) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_nghiastudio_audioeditor_audio_NativeAudioEngine_nativeRunAiCleanWav(
+        JNIEnv* env,
+        jobject /* thiz */,
+        jstring jInputWav,
+        jstring jOutputWav,
+        jfloat noiseReduction,
+        jfloat speechClarity) {
+    if (jInputWav == nullptr || jOutputWav == nullptr) {
+        return -1;
+    }
+    const char* cIn = env->GetStringUTFChars(jInputWav, nullptr);
+    const char* cOut = env->GetStringUTFChars(jOutputWav, nullptr);
+    if (cIn == nullptr || cOut == nullptr) {
+        if (cIn) env->ReleaseStringUTFChars(jInputWav, cIn);
+        if (cOut) env->ReleaseStringUTFChars(jOutputWav, cOut);
+        return -1;
+    }
+
+    std::string inPath(cIn);
+    std::string outPath(cOut);
+    env->ReleaseStringUTFChars(jInputWav, cIn);
+    env->ReleaseStringUTFChars(jOutputWav, cOut);
+
+    nghiastudio::ai::DenoiseConfig cfg;
+    cfg.noiseReduction = noiseReduction;
+    cfg.speechClarity = speechClarity;
+    return gDenoiser.processWavFile(inPath, outPath, cfg);
 }
 
 }  // extern "C"
