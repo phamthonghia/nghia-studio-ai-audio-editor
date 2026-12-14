@@ -1098,6 +1098,24 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai và để những bộn
             ).apply {
                 topMargin = 12
             }
+            var clearedOnTap = false
+            val clearScriptOnTap = {
+                if (!clearedOnTap) {
+                    clearedOnTap = true
+                    if (teleprompterAutoScroll) {
+                        teleprompterAutoScroll = false
+                        btnAutoScroll.text = "Tự cuộn: Tắt"
+                        teleprompterHandler.removeCallbacks(teleprompterScrollRunnable)
+                    }
+                    text?.clear()
+                    displayView.text = ""
+                }
+            }
+            setOnClickListener { clearScriptOnTap() }
+            setOnFocusChangeListener { _, hasFocus ->
+                if (hasFocus) clearScriptOnTap()
+            }
+
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
