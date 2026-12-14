@@ -893,7 +893,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun attachBuiltInTeleprompterSection() {
         val contentRoot = window?.decorView?.findViewById<ViewGroup>(android.R.id.content) ?: return
-        if (contentRoot.findViewWithTag<View>("teleprompter_built_in_box") != null) return
+        val existing = contentRoot.findViewWithTag<View>("teleprompter_built_in_box")
+        if (existing != null) {
+            (existing.parent as? ViewGroup)?.removeView(existing)
+        }
 
         val scrollParent = findFirstScrollView(contentRoot)
         val container = scrollParent?.getChildAt(0) as? ViewGroup ?: return
@@ -923,7 +926,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         val defaultScript =
-            "Chào mừng các bạn đã quay trở lại với góc nhỏ bình yên tối nay...\n" +
+            "Chào mừng các bạn đã quay trở lại với góc nhỏ bình yên tối nay...
+" +
             "Hãy hít một hơi thật sâu, thả lỏng đôi vai và để những bộn bề ngoài kia chậm lại."
 
         val displayView = TextView(this).apply {
@@ -935,6 +939,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(20, 18, 20, 18)
         }
 
+        // 1. Khung cuộn chữ nằm ở trên cùng
         val displayScroll = ScrollView(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#0B0F17"))
@@ -945,45 +950,13 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 260
             ).apply {
-                topMargin = 14
+                topMargin = 12
             }
             addView(displayView)
         }
         teleprompterScrollBox = displayScroll
 
-        val editBox = EditText(this).apply {
-            hint = "Sửa chữ đọc ngay trên cùng..."
-            setText(defaultScript)
-            setTextColor(Color.parseColor("#F8FAFC"))
-            setHintTextColor(Color.parseColor("#94A3B8"))
-            textSize = 14f
-            gravity = Gravity.START or Gravity.TOP
-            inputType = InputType.TYPE_CLASS_TEXT or
-                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            minLines = 2
-            maxLines = 4
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#1A2334"))
-                cornerRadius = 14f
-                setStroke(2, Color.parseColor("#38BDF8"))
-            }
-            setPadding(20, 14, 20, 14)
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = 14
-            }
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-                override fun afterTextChanged(s: Editable?) {
-                    displayView.text = s?.toString() ?: ""
-                }
-            })
-        }
-
+        // 2. Hàng nút Tự cuộn / Phát sáng
         val btnRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -1030,10 +1003,116 @@ class MainActivity : AppCompatActivity() {
         btnRow.addView(btnAutoScroll)
         btnRow.addView(btnGlow)
 
+        // 3. Hàng nút Bật / Tắt: Bản ghi | Nhạc chill | Bản trộn
+        val quickToggleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 10
+            }
+        }
+
+        val btnToggleRecording = Button(this).apply {
+            text = "Bản ghi: Bật/Tắt"
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                rightMargin = 6
+            }
+            setOnClickListener {
+                val active = mediaPlayer
+                if (active != null && active.isPlaying) {
+                    active.pause()
+                    statusText.text = "Trạng thái: Đã tắt phát bản ghi"
+                } else {
+                    val target = cleanedFile?.takeIf { it.exists() } ?: lastSavedFile?.takeIf { it.exists() }
+                    if (target != null) {
+                        playAudioFile(target, "BẢN GHI")
+                    } else {
+                        statusText.text = "Trạng thái: Chưa có bản ghi"
+                    }
+                }
+            }
+        }
+
+        val btnToggleChillQuick = Button(this).apply {
+            text = "Nhạc chill: Bật/Tắt"
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = 3
+                rightMargin = 3
+            }
+            setOnClickListener {
+                toggleChillMusic()
+            }
+        }
+
+        val btnToggleMixQuick = Button(this).apply {
+            text = "Bản trộn: Bật/Tắt"
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = 6
+            }
+            setOnClickListener {
+                val active = mediaPlayer
+                if (active != null && active.isPlaying) {
+                    active.pause()
+                    statusText.text = "Trạng thái: Đã tắt phát bản trộn"
+                } else {
+                    val mixTarget = mixedFile?.takeIf { it.exists() }
+                    if (mixTarget != null) {
+                        playAudioFile(mixTarget, "BẢN TRỘN")
+                    } else {
+                        statusText.text = "Trạng thái: Chưa có bản trộn"
+                    }
+                }
+            }
+        }
+
+        quickToggleRow.addView(btnToggleRecording)
+        quickToggleRow.addView(btnToggleChillQuick)
+        quickToggleRow.addView(btnToggleMixQuick)
+
+        // 4. Ô sửa chữ đặt ở dưới cùng
+        val editBox = EditText(this).apply {
+            hint = "Sửa chữ đọc ở dưới cùng..."
+            setText(defaultScript)
+            setTextColor(Color.parseColor("#F8FAFC"))
+            setHintTextColor(Color.parseColor("#94A3B8"))
+            textSize = 14f
+            gravity = Gravity.START or Gravity.TOP
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 2
+            maxLines = 4
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1A2334"))
+                cornerRadius = 14f
+                setStroke(2, Color.parseColor("#38BDF8"))
+            }
+            setPadding(20, 14, 20, 14)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 12
+            }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    displayView.text = s?.toString() ?: ""
+                }
+            })
+        }
+
         section.addView(titleView)
-        section.addView(editBox)
-        section.addView(btnRow)
         section.addView(displayScroll)
+        section.addView(btnRow)
+        section.addView(quickToggleRow)
+        section.addView(editBox)
         container.addView(section)
     }
 
