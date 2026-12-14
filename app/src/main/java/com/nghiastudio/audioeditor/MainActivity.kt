@@ -1419,7 +1419,7 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai và để những bộn
         btnAiClean.isEnabled = !recording && hasSaved
         btnCompareAB.isEnabled = !recording && hasSaved && hasCleaned
         btnPickBgm.isEnabled = !recording
-        btnMixTracks.isEnabled = !recording && hasSaved
+        btnMixTracks.isEnabled = !recording && (hasSaved || (extraVoicePcmFile?.exists() == true) || (bgmPcmFile?.exists() == true))
         btnPlayMix.isEnabled = !recording && hasMix
         btnToggleDsp.isEnabled = !recording
         btnToggleBuzz.isEnabled = !recording
