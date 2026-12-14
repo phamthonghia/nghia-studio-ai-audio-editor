@@ -120,6 +120,8 @@ class MainActivity : AppCompatActivity() {
     private var chillPlayer: MediaPlayer? = null
     private var chillMusicUri: Uri? = null
     private var isChillPlaying: Boolean = false
+    private var extraVoicePcmFile: File? = null
+    private var extraVoiceLabel: String = "Chưa thêm bản ghi máy"
     private var isSyncingTeleprompterText: Boolean = false
     private var teleprompterEditField: EditText? = null
 
@@ -296,6 +298,7 @@ class MainActivity : AppCompatActivity() {
         attachTrimAndExportButtons()
         attachChillMusicButtons()
         attachBuiltInTeleprompterSection()
+        attachDeviceRecordingTrackButton()
 
         updateButtonsState(
             recording = false,
@@ -888,6 +891,68 @@ class MainActivity : AppCompatActivity() {
                 teleprompterScrollBox?.smoothScrollBy(0, 2)
                 teleprompterHandler.postDelayed(this, 35L)
             }
+        }
+    }
+
+    private val pickDeviceRecordingLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        trackSummaryText.text = "Đa track: Đang nạp bản ghi âm từ máy..."
+        val tracksDir = File(filesDir, "tracks").apply { mkdirs() }
+        val outPcm = File(tracksDir, "device_voice_track.pcm")
+        thread(start = true) {
+            val ok = AudioDecoderHelper.decodeUriToMonoPcm16(this, uri, outPcm, sampleRate)
+            runOnUiThread {
+                if (ok && outPcm.exists() && outPcm.length() > 0L) {
+                    extraVoicePcmFile = outPcm
+                    extraVoiceLabel = "Bản ghi máy (${outPcm.length()}B)"
+                    extraTrackCount = (if (bgmPcmFile?.exists() == true) 1 else 0) + 1
+                    updateTrackSummary()
+                    trackSummaryText.text =
+                        "${trackSummaryText.text} | Đã thêm $extraVoiceLabel"
+                } else {
+                    trackSummaryText.text = "Đa track: Không thể đọc bản ghi âm đã chọn từ máy."
+                }
+            }
+        }
+    }
+
+    private fun attachDeviceRecordingTrackButton() {
+        val contentRoot = window?.decorView?.findViewById<android.view.ViewGroup>(android.R.id.content) ?: return
+        if (contentRoot.findViewWithTag<android.view.View>("btn_add_device_recording") != null) return
+
+        val pickBtn = contentRoot.findViewWithTag<android.view.View>("btn_pick_bgm")
+            ?: runCatching { findViewById<Button>(R.id.btnPickBgm) }.getOrNull()
+        val parentRow = pickBtn?.parent as? android.view.ViewGroup
+
+        val addBtn = Button(this).apply {
+            tag = "btn_add_device_recording"
+            text = "Nạp ghi âm máy"
+            textSize = 12f
+            setOnClickListener {
+                pickDeviceRecordingLauncher.launch("audio/*")
+            }
+        }
+
+        if (parentRow is LinearLayout && parentRow.orientation == LinearLayout.HORIZONTAL) {
+            addBtn.layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply {
+                leftMargin = 8
+            }
+            parentRow.addView(addBtn)
+        } else if (parentRow != null) {
+            addBtn.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 10
+            }
+            val idx = parentRow.indexOfChild(pickBtn)
+            if (idx >= 0) parentRow.addView(addBtn, idx + 1) else parentRow.addView(addBtn)
         }
     }
 
