@@ -1112,7 +1112,16 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai và để những bộn
         section.addView(btnRow)
         section.addView(quickToggleRow)
         section.addView(editBox)
-        container.addView(section)
+        section.layoutParams = (section.layoutParams as? LinearLayout.LayoutParams)?.apply {
+            topMargin = 0
+            bottomMargin = 18
+        } ?: LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = 18
+        }
+        container.addView(section, 0)
     }
 
     private fun findFirstScrollView(view: View): ScrollView? {
