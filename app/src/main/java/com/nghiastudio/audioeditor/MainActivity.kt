@@ -38,6 +38,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
+import android.content.Intent
 
 class MainActivity : AppCompatActivity() {
 
