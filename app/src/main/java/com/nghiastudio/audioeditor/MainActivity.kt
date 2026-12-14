@@ -932,22 +932,42 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun findTeleprompterTextView(view: View): TextView? {
-        if (view is TextView && view.tag != "teleprompter_quick_edit") {
-            val content = view.text?.toString().orEmpty().trim()
-            val hasTeleprompterHint = content.contains("góc nhỏ bình yên", ignoreCase = true) ||
-                content.contains("hít một hơi thật sâu", ignoreCase = true) ||
-                content.length >= 45
-            if (hasTeleprompterHint && view.width >= 0) {
-                return view
-            }
+        val allTextViews = mutableListOf<TextView>()
+        collectTextViews(view, allTextViews)
+
+        val hasTeleprompterSection = allTextViews.any { tv ->
+            val t = tv.text?.toString().orEmpty()
+            t.contains("Tự cuộn", ignoreCase = true) ||
+                t.contains("Phát sáng", ignoreCase = true) ||
+                t.contains("px/s", ignoreCase = true) ||
+                t.contains("nhắc chữ", ignoreCase = true)
+        }
+        if (!hasTeleprompterSection) return null
+
+        return allTextViews.lastOrNull { tv ->
+            if (tv.tag == "teleprompter_quick_edit") return@lastOrNull false
+            val t = tv.text?.toString().orEmpty().trim()
+            val isHeaderOrStatus = t.startsWith("NGHĨA STUDIO", ignoreCase = true) ||
+                t.startsWith("Giai đoạn", ignoreCase = true) ||
+                t.startsWith("Trạng thái:", ignoreCase = true) ||
+                t.startsWith("Bản gốc:", ignoreCase = true) ||
+                t.startsWith("AI Lọc ồn:", ignoreCase = true) ||
+                t.startsWith("ĐA TRACK", ignoreCase = true) ||
+                t.contains("Tự cuộn", ignoreCase = true) ||
+                t.contains("Phát sáng", ignoreCase = true)
+            !isHeaderOrStatus && t.length >= 25
+        }
+    }
+
+    private fun collectTextViews(view: View, out: MutableList<TextView>) {
+        if (view is TextView) {
+            out.add(view)
         }
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {
-                val found = findTeleprompterTextView(view.getChildAt(i))
-                if (found != null) return found
+                collectTextViews(view.getChildAt(i), out)
             }
         }
-        return null
     }
 
     private fun attachChillMusicButtons() {
