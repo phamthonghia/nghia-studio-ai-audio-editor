@@ -15,6 +15,9 @@ import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import android.widget.Toast
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.SeekBar
@@ -779,8 +782,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun exportCurrentAudio() {
         val src = resolveActiveAudioFile()
-        if (src == null) {
-            statusText.text = "Trạng thái: Chưa có file âm thanh để xuất"
+        if (src == null || !src.exists() || src.length() == 0L) {
+            val msg = "Chưa có file âm thanh hợp lệ để xuất"
+            statusText.text = "Trạng thái: $msg"
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -791,20 +796,49 @@ class MainActivity : AppCompatActivity() {
             val appExportFile = File(appExportDir, exportName)
             src.copyTo(appExportFile, overwrite = true)
 
+            var savedToMediaStore = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Audio.Media.DISPLAY_NAME, exportName)
+                    put(MediaStore.Audio.Media.MIME_TYPE, "audio/wav")
+                    put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/NghiaStudio")
+                    put(MediaStore.Audio.Media.IS_PENDING, 1)
+                }
+                val uri = contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+                if (uri != null) {
+                    contentResolver.openOutputStream(uri)?.use { out ->
+                        appExportFile.inputStream().use { input -> input.copyTo(out) }
+                    }
+                    values.clear()
+                    values.put(MediaStore.Audio.Media.IS_PENDING, 0)
+                    contentResolver.update(uri, values, null, null)
+                    savedToMediaStore = true
+                }
+            }
+
             val publicMusicDir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
                 "NghiaStudio"
             )
-            var publicPathMessage = appExportFile.absolutePath
-            if (publicMusicDir.exists() || publicMusicDir.mkdirs()) {
+            var savedLegacy = false
+            if (!savedToMediaStore && (publicMusicDir.exists() || publicMusicDir.mkdirs())) {
                 val publicFile = File(publicMusicDir, exportName)
-                src.copyTo(publicFile, overwrite = true)
-                publicPathMessage = publicFile.absolutePath
+                appExportFile.copyTo(publicFile, overwrite = true)
+                savedLegacy = publicFile.exists()
             }
 
-            statusText.text = "Trạng thái: Đã xuất -> $publicPathMessage"
+            val locationText = when {
+                savedToMediaStore -> "Music/NghiaStudio/$exportName"
+                savedLegacy -> "${publicMusicDir.absolutePath}/$exportName"
+                else -> appExportFile.absolutePath
+            }
+            val doneMsg = "Đã xuất: $locationText"
+            statusText.text = "Trạng thái: $doneMsg"
+            Toast.makeText(this, doneMsg, Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
-            statusText.text = "Trạng thái: Lỗi xuất file - ${e.message}"
+            val errMsg = "Lỗi xuất file: ${e.message ?: e.javaClass.simpleName}"
+            statusText.text = "Trạng thái: $errMsg"
+            Toast.makeText(this, errMsg, Toast.LENGTH_LONG).show()
         }
     }
 
