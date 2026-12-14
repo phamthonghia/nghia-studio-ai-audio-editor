@@ -120,6 +120,14 @@ class MainActivity : AppCompatActivity() {
     private var chillPlayer: MediaPlayer? = null
     private var chillMusicUri: Uri? = null
     private var isChillPlaying: Boolean = false
+    private var trackAPcmFile: File? = null
+    private var trackBPcmFile: File? = null
+    private var trackALabel: String = "Track 1: Chưa chọn"
+    private var trackBLabel: String = "Track 2: Chưa chọn"
+    private var dualMixedFile: File? = null
+    private var dualStatusView: TextView? = null
+    private var btnPickTrackAView: Button? = null
+    private var btnPickTrackBView: Button? = null
     private var extraVoicePcmFile: File? = null
     private var extraVoiceLabel: String = "Chưa thêm bản ghi máy"
     private var isSyncingTeleprompterText: Boolean = false
@@ -298,6 +306,7 @@ class MainActivity : AppCompatActivity() {
         attachTrimAndExportButtons()
         attachChillMusicButtons()
         attachBuiltInTeleprompterSection()
+        attachSeparateTwoTrackMixerSection()
         attachDeviceRecordingTrackButton()
 
         updateButtonsState(
@@ -954,6 +963,227 @@ class MainActivity : AppCompatActivity() {
             val idx = parentRow.indexOfChild(pickBtn)
             if (idx >= 0) parentRow.addView(addBtn, idx + 1) else parentRow.addView(addBtn)
         }
+    }
+
+    private val pickDualTrackALauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        dualStatusView?.text = "Trộn 2 track riêng: Đang giải mã Track 1..."
+        val outPcm = File(filesDir, "tracks/dual_track_a.pcm").apply { parentFile?.mkdirs() }
+        thread(start = true) {
+            val ok = AudioDecoderHelper.decodeUriToMonoPcm16(this, uri, outPcm, sampleRate)
+            runOnUiThread {
+                if (ok && outPcm.exists() && outPcm.length() > 0L) {
+                    trackAPcmFile = outPcm
+                    trackALabel = "Track 1: Đã nạp (${outPcm.length()}B)"
+                    btnPickTrackAView?.text = "Chọn Track 1 ✓"
+                    refreshDualTrackStatus()
+                } else {
+                    dualStatusView?.text = "Trộn 2 track riêng: Không giải mã được Track 1."
+                }
+            }
+        }
+    }
+
+    private val pickDualTrackBLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        dualStatusView?.text = "Trộn 2 track riêng: Đang giải mã Track 2..."
+        val outPcm = File(filesDir, "tracks/dual_track_b.pcm").apply { parentFile?.mkdirs() }
+        thread(start = true) {
+            val ok = AudioDecoderHelper.decodeUriToMonoPcm16(this, uri, outPcm, sampleRate)
+            runOnUiThread {
+                if (ok && outPcm.exists() && outPcm.length() > 0L) {
+                    trackBPcmFile = outPcm
+                    trackBLabel = "Track 2: Đã nạp (${outPcm.length()}B)"
+                    btnPickTrackBView?.text = "Chọn Track 2 ✓"
+                    refreshDualTrackStatus()
+                } else {
+                    dualStatusView?.text = "Trộn 2 track riêng: Không giải mã được Track 2."
+                }
+            }
+        }
+    }
+
+    private fun refreshDualTrackStatus() {
+        val mixInfo = dualMixedFile?.takeIf { it.exists() }?.let { " | File: ${it.name}" } ?: ""
+        dualStatusView?.text = "Trộn 2 track riêng: $trackALabel | $trackBLabel$mixInfo"
+    }
+
+    private fun mixTwoSeparateTracks() {
+        val aFile = trackAPcmFile?.takeIf { it.exists() && it.length() > 0L }
+        val bFile = trackBPcmFile?.takeIf { it.exists() && it.length() > 0L }
+        if (aFile == null || bFile == null) {
+            dualStatusView?.text = "Trộn 2 track riêng: Cần chọn đủ cả Track 1 và Track 2."
+            return
+        }
+
+        val outWav = File(filesDir, "mix/nghia_studio_dual_2tracks.wav").apply { parentFile?.mkdirs() }
+        val gainA = runCatching { voiceVolSeekBar.progress / 100f }.getOrDefault(1.0f)
+        val gainB = runCatching { bgmVolSeekBar.progress / 100f }.getOrDefault(0.5f)
+        val offsetB = runCatching { bgmOffsetSeekBar.progress / 10f }.getOrDefault(0.0f)
+        val fadeB = runCatching { bgmFadeSeekBar.progress / 10f }.getOrDefault(1.0f)
+
+        dualStatusView?.text = "Trộn 2 track riêng: Đang trộn 2 track độc lập..."
+        thread(start = true) {
+            val paths = arrayOf(aFile.absolutePath, bFile.absolutePath)
+            val gains = floatArrayOf(gainA, gainB)
+            val offsets = floatArrayOf(0f, offsetB)
+            val trimsStart = floatArrayOf(0f, 0f)
+            val trimsEnd = floatArrayOf(0f, 0f)
+            val fadesIn = floatArrayOf(0.05f, fadeB)
+            val fadesOut = floatArrayOf(0.05f, fadeB)
+
+            val ok = nativeEngine.nativeMixTracksToWav(
+                paths,
+                gains,
+                offsets,
+                trimsStart,
+                trimsEnd,
+                fadesIn,
+                fadesOut,
+                outWav.absolutePath,
+                sampleRate
+            )
+            runOnUiThread {
+                if (ok && outWav.exists()) {
+                    dualMixedFile = outWav
+                    refreshDualTrackStatus()
+                    statusText.text = "Trạng thái: Đã trộn xong 2 track riêng -> ${outWav.name}"
+                } else {
+                    dualStatusView?.text = "Trộn 2 track riêng: Trộn 2 track thất bại."
+                }
+            }
+        }
+    }
+
+    private fun attachSeparateTwoTrackMixerSection() {
+        val contentRoot = window?.decorView?.findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (contentRoot.findViewWithTag<View>("dual_two_track_mixer_box") != null) return
+
+        val scrollParent = findFirstScrollView(contentRoot)
+        val container = scrollParent?.getChildAt(0) as? ViewGroup ?: return
+
+        val box = LinearLayout(this).apply {
+            tag = "dual_two_track_mixer_box"
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#121824"))
+                cornerRadius = 18f
+                setStroke(2, Color.parseColor("#25324B"))
+            }
+            setPadding(20, 18, 20, 18)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 18
+            }
+        }
+
+        val header = TextView(this).apply {
+            text = "TRỘN 2 TRACK RIÊNG"
+            setTextColor(Color.parseColor("#38BDF8"))
+            textSize = 13f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+
+        val pickRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 10
+            }
+        }
+
+        val btnPickA = Button(this).apply {
+            text = "Chọn Track 1"
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                rightMargin = 6
+            }
+            setOnClickListener { pickDualTrackALauncher.launch("audio/*") }
+        }
+
+        val btnPickB = Button(this).apply {
+            text = "Chọn Track 2"
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = 6
+            }
+            setOnClickListener { pickDualTrackBLauncher.launch("audio/*") }
+        }
+        btnPickTrackAView = btnPickA
+        btnPickTrackBView = btnPickB
+
+        pickRow.addView(btnPickA)
+        pickRow.addView(btnPickB)
+
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 10
+            }
+        }
+
+        val btnMixTwo = Button(this).apply {
+            text = "Trộn 2 track"
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                rightMargin = 6
+            }
+            setOnClickListener { mixTwoSeparateTracks() }
+        }
+
+        val btnPlayTwo = Button(this).apply {
+            text = "Nghe 2 track"
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = 6
+            }
+            setOnClickListener {
+                val out = dualMixedFile
+                if (out != null && out.exists()) {
+                    playAudioFile(out, "2 TRACK RIÊNG")
+                } else {
+                    dualStatusView?.text = "Trộn 2 track riêng: Chưa có bản trộn 2 track."
+                }
+            }
+        }
+
+        actionRow.addView(btnMixTwo)
+        actionRow.addView(btnPlayTwo)
+
+        val statusTv = TextView(this).apply {
+            text = "Trộn 2 track riêng: $trackALabel | $trackBLabel"
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 12f
+            setPadding(16, 12, 16, 12)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#0B0F17"))
+                cornerRadius = 12f
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 10
+            }
+        }
+        dualStatusView = statusTv
+
+        box.addView(header)
+        box.addView(pickRow)
+        box.addView(actionRow)
+        box.addView(statusTv)
+        container.addView(box)
     }
 
     private fun attachBuiltInTeleprompterSection() {
