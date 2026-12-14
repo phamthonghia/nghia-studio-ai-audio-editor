@@ -47,6 +47,9 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.os.Handler
+import android.os.Looper
+import android.widget.ScrollView
 
 class MainActivity : AppCompatActivity() {
 
@@ -292,7 +295,7 @@ class MainActivity : AppCompatActivity() {
         btnPlayDsp.setOnClickListener { playDspFile() }
         attachTrimAndExportButtons()
         attachChillMusicButtons()
-        attachQuickTeleprompterEditor()
+        attachBuiltInTeleprompterSection()
 
         updateButtonsState(
             recording = false,
@@ -873,6 +876,176 @@ class MainActivity : AppCompatActivity() {
             statusText.text = "Trạng thái: $errMsg"
             Toast.makeText(this, errMsg, Toast.LENGTH_LONG).show()
         }
+    }
+
+    private val teleprompterHandler = Handler(Looper.getMainLooper())
+    private var teleprompterAutoScroll = false
+    private var teleprompterGlow = true
+    private var teleprompterScrollBox: ScrollView? = null
+    private val teleprompterScrollRunnable = object : Runnable {
+        override fun run() {
+            if (teleprompterAutoScroll) {
+                teleprompterScrollBox?.smoothScrollBy(0, 2)
+                teleprompterHandler.postDelayed(this, 35L)
+            }
+        }
+    }
+
+    private fun attachBuiltInTeleprompterSection() {
+        val contentRoot = window?.decorView?.findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (contentRoot.findViewWithTag<View>("teleprompter_built_in_box") != null) return
+
+        val scrollParent = findFirstScrollView(contentRoot)
+        val container = scrollParent?.getChildAt(0) as? ViewGroup ?: return
+
+        val section = LinearLayout(this).apply {
+            tag = "teleprompter_built_in_box"
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#121824"))
+                cornerRadius = 20f
+                setStroke(2, Color.parseColor("#25324B"))
+            }
+            setPadding(24, 20, 24, 20)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 24
+            }
+        }
+
+        val titleView = TextView(this).apply {
+            text = "Khung nhắc chữ tự cuộn"
+            setTextColor(Color.parseColor("#F8FAFC"))
+            textSize = 15f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+
+        val defaultScript =
+            "Chào mừng các bạn đã quay trở lại với góc nhỏ bình yên tối nay...\n" +
+            "Hãy hít một hơi thật sâu, thả lỏng đôi vai và để những bộn bề ngoài kia chậm lại."
+
+        val displayView = TextView(this).apply {
+            text = defaultScript
+            setTextColor(Color.parseColor("#FACC15"))
+            textSize = 18f
+            setLineSpacing(8f, 1.25f)
+            setShadowLayer(16f, 0f, 0f, Color.parseColor("#F59E0B"))
+            setPadding(20, 18, 20, 18)
+        }
+
+        val displayScroll = ScrollView(this).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#0B0F17"))
+                cornerRadius = 16f
+                setStroke(2, Color.parseColor("#334155"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                260
+            ).apply {
+                topMargin = 14
+            }
+            addView(displayView)
+        }
+        teleprompterScrollBox = displayScroll
+
+        val editBox = EditText(this).apply {
+            hint = "Sửa chữ đọc ngay trên cùng..."
+            setText(defaultScript)
+            setTextColor(Color.parseColor("#F8FAFC"))
+            setHintTextColor(Color.parseColor("#94A3B8"))
+            textSize = 14f
+            gravity = Gravity.START or Gravity.TOP
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 2
+            maxLines = 4
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1A2334"))
+                cornerRadius = 14f
+                setStroke(2, Color.parseColor("#38BDF8"))
+            }
+            setPadding(20, 14, 20, 14)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 14
+            }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    displayView.text = s?.toString() ?: ""
+                }
+            })
+        }
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 12
+            }
+        }
+
+        val btnAutoScroll = Button(this).apply {
+            text = "Tự cuộn: Tắt"
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                rightMargin = 8
+            }
+            setOnClickListener {
+                teleprompterAutoScroll = !teleprompterAutoScroll
+                text = if (teleprompterAutoScroll) "Tự cuộn: Bật" else "Tự cuộn: Tắt"
+                teleprompterHandler.removeCallbacks(teleprompterScrollRunnable)
+                if (teleprompterAutoScroll) {
+                    teleprompterHandler.post(teleprompterScrollRunnable)
+                }
+            }
+        }
+
+        val btnGlow = Button(this).apply {
+            text = "Phát sáng: Bật"
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = 8
+            }
+            setOnClickListener {
+                teleprompterGlow = !teleprompterGlow
+                text = if (teleprompterGlow) "Phát sáng: Bật" else "Phát sáng: Tắt"
+                if (teleprompterGlow) {
+                    displayView.setTextColor(Color.parseColor("#FACC15"))
+                    displayView.setShadowLayer(16f, 0f, 0f, Color.parseColor("#F59E0B"))
+                } else {
+                    displayView.setTextColor(Color.parseColor("#F8FAFC"))
+                    displayView.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
+                }
+            }
+        }
+
+        btnRow.addView(btnAutoScroll)
+        btnRow.addView(btnGlow)
+
+        section.addView(titleView)
+        section.addView(editBox)
+        section.addView(btnRow)
+        section.addView(displayScroll)
+        container.addView(section)
+    }
+
+    private fun findFirstScrollView(view: View): ScrollView? {
+        if (view is ScrollView) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                val res = findFirstScrollView(view.getChildAt(i))
+                if (res != null) return res
+            }
+        }
+        return null
     }
 
     private fun attachQuickTeleprompterEditor() {
