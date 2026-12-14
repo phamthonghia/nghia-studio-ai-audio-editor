@@ -39,6 +39,14 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 
 class MainActivity : AppCompatActivity() {
 
@@ -109,6 +117,8 @@ class MainActivity : AppCompatActivity() {
     private var chillPlayer: MediaPlayer? = null
     private var chillMusicUri: Uri? = null
     private var isChillPlaying: Boolean = false
+    private var isSyncingTeleprompterText: Boolean = false
+    private var teleprompterEditField: EditText? = null
 
     private val pickChillAudioLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -282,6 +292,7 @@ class MainActivity : AppCompatActivity() {
         btnPlayDsp.setOnClickListener { playDspFile() }
         attachTrimAndExportButtons()
         attachChillMusicButtons()
+        attachQuickTeleprompterEditor()
 
         updateButtonsState(
             recording = false,
@@ -862,6 +873,81 @@ class MainActivity : AppCompatActivity() {
             statusText.text = "Trạng thái: $errMsg"
             Toast.makeText(this, errMsg, Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun attachQuickTeleprompterEditor() {
+        val root = window?.decorView?.findViewById<View>(android.R.id.content) ?: return
+        if (root.findViewWithTag<EditText>("teleprompter_quick_edit") != null) return
+
+        val targetTextView = findTeleprompterTextView(root) ?: return
+        val parentGroup = targetTextView.parent as? ViewGroup ?: return
+
+        val editBox = EditText(this).apply {
+            tag = "teleprompter_quick_edit"
+            hint = "Sửa nhanh lời đọc ngay tại đây..."
+            setText(targetTextView.text)
+            setTextColor(Color.parseColor("#F8FAFC"))
+            setHintTextColor(Color.parseColor("#94A3B8"))
+            textSize = 14f
+            gravity = Gravity.START or Gravity.TOP
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 2
+            maxLines = 4
+            isVerticalScrollBarEnabled = true
+            overScrollMode = View.OVER_SCROLL_ALWAYS
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#161D2B"))
+                cornerRadius = 18f
+                setStroke(2, Color.parseColor("#38BDF8"))
+            }
+            setPadding(24, 16, 24, 16)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = 12
+            }
+
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    if (isSyncingTeleprompterText) return
+                    isSyncingTeleprompterText = true
+                    targetTextView.text = s?.toString() ?: ""
+                    isSyncingTeleprompterText = false
+                }
+            })
+        }
+
+        val childIndex = parentGroup.indexOfChild(targetTextView)
+        if (childIndex >= 0) {
+            parentGroup.addView(editBox, childIndex)
+        } else {
+            parentGroup.addView(editBox)
+        }
+        teleprompterEditField = editBox
+    }
+
+    private fun findTeleprompterTextView(view: View): TextView? {
+        if (view is TextView && view.tag != "teleprompter_quick_edit") {
+            val content = view.text?.toString().orEmpty().trim()
+            val hasTeleprompterHint = content.contains("góc nhỏ bình yên", ignoreCase = true) ||
+                content.contains("hít một hơi thật sâu", ignoreCase = true) ||
+                content.length >= 45
+            if (hasTeleprompterHint && view.width >= 0) {
+                return view
+            }
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                val found = findTeleprompterTextView(view.getChildAt(i))
+                if (found != null) return found
+            }
+        }
+        return null
     }
 
     private fun attachChillMusicButtons() {
