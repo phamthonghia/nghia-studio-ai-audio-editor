@@ -18,6 +18,7 @@ import android.widget.Toast
 import android.content.ContentValues
 import android.provider.MediaStore
 import android.os.Build
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Button
 import android.widget.SeekBar
@@ -104,6 +105,25 @@ class MainActivity : AppCompatActivity() {
     private var extraTrackCount: Int = 0
     private var mixedFile: File? = null
     private var dspMasterFile: File? = null
+    private var chillPlayer: MediaPlayer? = null
+    private var chillMusicUri: Uri? = null
+    private var isChillPlaying: Boolean = false
+
+    private val pickChillAudioLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+            }
+            chillMusicUri = uri
+            startChillMusic(uri)
+        }
+    }
     private var playCleanedVersion = false
     private var dspEnabled = true
     private var buzzEnabled = false
@@ -260,6 +280,7 @@ class MainActivity : AppCompatActivity() {
         btnApplyDsp.setOnClickListener { applyDspChain() }
         btnPlayDsp.setOnClickListener { playDspFile() }
         attachTrimAndExportButtons()
+        attachChillMusicButtons()
 
         updateButtonsState(
             recording = false,
@@ -839,6 +860,84 @@ class MainActivity : AppCompatActivity() {
             val errMsg = "Lỗi xuất file: ${e.message ?: e.javaClass.simpleName}"
             statusText.text = "Trạng thái: $errMsg"
             Toast.makeText(this, errMsg, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun attachChillMusicButtons() {
+        val parentView = btnPlayDsp.parent as? LinearLayout ?: return
+        if (parentView.findViewWithTag<Button>("btn_chill_pick") != null) return
+
+        val btnPickChill = Button(this).apply {
+            tag = "btn_chill_pick"
+            text = "Chọn nhạc chill (nghe tai nghe)"
+            isEnabled = true
+            isClickable = true
+            setOnClickListener {
+                pickChillAudioLauncher.launch(arrayOf("audio/*"))
+            }
+        }
+
+        val btnToggleChill = Button(this).apply {
+            tag = "btn_chill_toggle"
+            text = "Bật / Tắt nhạc chill"
+            isEnabled = true
+            isClickable = true
+            setOnClickListener {
+                toggleChillMusic()
+            }
+        }
+
+        val idx = parentView.indexOfChild(btnPlayDsp)
+        val insertAt = if (idx >= 0) idx + 1 else parentView.childCount
+        parentView.addView(btnPickChill, insertAt)
+        parentView.addView(btnToggleChill, insertAt + 1)
+    }
+
+    private fun startChillMusic(uri: Uri) {
+        try {
+            chillPlayer?.release()
+            chillPlayer = MediaPlayer().apply {
+                setDataSource(this@MainActivity, uri)
+                isLooping = true
+                prepare()
+                start()
+            }
+            isChillPlaying = true
+            val msg = "Đang bật nhạc chill hỗ trợ ghi âm (không trộn vào file)"
+            statusText.text = "Trạng thái: $msg"
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            isChillPlaying = false
+            val err = "Lỗi mở nhạc chill: ${e.message ?: e.javaClass.simpleName}"
+            statusText.text = "Trạng thái: $err"
+            Toast.makeText(this, err, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun toggleChillMusic() {
+        val player = chillPlayer
+        if (player == null || chillMusicUri == null) {
+            pickChillAudioLauncher.launch(arrayOf("audio/*"))
+            return
+        }
+        try {
+            if (player.isPlaying) {
+                player.pause()
+                isChillPlaying = false
+                val msg = "Đã tạm dừng nhạc chill"
+                statusText.text = "Trạng thái: $msg"
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            } else {
+                player.start()
+                isChillPlaying = true
+                val msg = "Đang phát lại nhạc chill"
+                statusText.text = "Trạng thái: $msg"
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: Exception) {
+            val err = "Lỗi điều khiển nhạc chill: ${e.message ?: e.javaClass.simpleName}"
+            statusText.text = "Trạng thái: $err"
+            Toast.makeText(this, err, Toast.LENGTH_SHORT).show()
         }
     }
 
