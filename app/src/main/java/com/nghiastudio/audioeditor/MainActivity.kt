@@ -6,6 +6,14 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaPlayer
 import android.media.MediaRecorder
+import android.app.AlertDialog
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.os.Environment
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import android.os.Bundle
 import android.widget.Button
 import android.widget.SeekBar
@@ -247,6 +255,7 @@ class MainActivity : AppCompatActivity() {
         }
         btnApplyDsp.setOnClickListener { applyDspChain() }
         btnPlayDsp.setOnClickListener { playDspFile() }
+        attachTrimAndExportButtons()
 
         updateButtonsState(
             recording = false,
@@ -612,6 +621,175 @@ class MainActivity : AppCompatActivity() {
         val target = dspMasterFile ?: return
         if (!target.exists()) return
         playAudioFile(target, "BẢN DSP MASTER")
+    }
+
+    private fun attachTrimAndExportButtons() {
+        val parentView = btnPlayDsp.parent as? LinearLayout ?: return
+        if (parentView.findViewWithTag<Button>("btn_trim_audio") != null) return
+
+        val btnTrim = Button(this).apply {
+            tag = "btn_trim_audio"
+            text = "Cắt đoạn âm thanh (Giây)"
+            setOnClickListener { showTrimDialog() }
+        }
+
+        val btnExport = Button(this).apply {
+            tag = "btn_export_audio"
+            text = "Xuất file âm thanh"
+            setOnClickListener { exportCurrentAudio() }
+        }
+
+        val idx = parentView.indexOfChild(btnPlayDsp)
+        val insertAt = if (idx >= 0) idx + 1 else parentView.childCount
+        parentView.addView(btnTrim, insertAt)
+        parentView.addView(btnExport, insertAt + 1)
+    }
+
+    private fun resolveActiveAudioFile(): File? {
+        return listOfNotNull(
+            dspMasterFile?.takeIf { it.exists() },
+            mixedFile?.takeIf { it.exists() },
+            cleanedFile?.takeIf { it.exists() },
+            lastSavedFile?.takeIf { it.exists() }
+        ).firstOrNull()
+    }
+
+    private fun showTrimDialog() {
+        val src = resolveActiveAudioFile()
+        if (src == null) {
+            statusText.text = "Trạng thái: Chưa có file âm thanh để cắt"
+            return
+        }
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 8)
+        }
+        val etStart = EditText(this).apply {
+            hint = "Bắt đầu (giây, vd: 0 hoặc 1.5)"
+            setText("0")
+        }
+        val etEnd = EditText(this).apply {
+            hint = "Kết thúc (giây, vd: 5 hoặc 10.0)"
+            setText("5")
+        }
+        box.addView(etStart)
+        box.addView(etEnd)
+
+        AlertDialog.Builder(this)
+            .setTitle("Cắt đoạn: ${src.name}")
+            .setView(box)
+            .setPositiveButton("Cắt & Nghe thử") { _, _ ->
+                val startSec = etStart.text.toString().trim().toFloatOrNull()
+                val endSec = etEnd.text.toString().trim().toFloatOrNull()
+                if (startSec == null || endSec == null || startSec < 0f || endSec <= startSec) {
+                    statusText.text = "Trạng thái: Mốc giây cắt không hợp lệ"
+                    return@setPositiveButton
+                }
+                trimWavFile(src, startSec, endSec)
+            }
+            .setNegativeButton("Hủy", null)
+            .show()
+    }
+
+    private fun trimWavFile(src: File, startSec: Float, endSec: Float) {
+        try {
+            if (!src.exists() || src.length() <= 44L) {
+                statusText.text = "Trạng thái: File WAV không hợp lệ để cắt"
+                return
+            }
+
+            val header = ByteArray(44)
+            FileInputStream(src).use { fis ->
+                if (fis.read(header) != 44) {
+                    statusText.text = "Trạng thái: Không đọc được header WAV"
+                    return
+                }
+            }
+
+            val buf = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
+            val channels = buf.getShort(22).toInt().coerceAtLeast(1)
+            val fileSampleRate = buf.getInt(24).takeIf { it > 0 } ?: sampleRate
+            val bitsPerSample = buf.getShort(34).toInt().takeIf { it > 0 } ?: 16
+            val blockAlign = (channels * (bitsPerSample / 8)).coerceAtLeast(1)
+            val bytesPerSec = (fileSampleRate * blockAlign).coerceAtLeast(1)
+
+            val dataStartOffset = 44L
+            val maxDataBytes = (src.length() - dataStartOffset).coerceAtLeast(0L)
+            if (maxDataBytes <= blockAlign) {
+                statusText.text = "Trạng thái: File không có dữ liệu âm thanh"
+                return
+            }
+
+            val rawStart = (startSec * bytesPerSec).toLong()
+            val rawEnd = (endSec * bytesPerSec).toLong().coerceAtMost(maxDataBytes)
+            val alignedStart = ((rawStart / blockAlign) * blockAlign).coerceIn(0L, maxDataBytes - blockAlign)
+            val alignedEnd = ((rawEnd / blockAlign) * blockAlign).coerceIn(alignedStart + blockAlign, maxDataBytes)
+            val trimmedDataLen = (alignedEnd - alignedStart).toInt()
+
+            val outDir = File(filesDir, "trimmed").apply { mkdirs() }
+            val outFile = File(outDir, "trim_${System.currentTimeMillis()}_${src.nameWithoutExtension}.wav")
+
+            val outHeader = header.copyOf()
+            val outBuf = ByteBuffer.wrap(outHeader).order(ByteOrder.LITTLE_ENDIAN)
+            outBuf.putInt(4, 36 + trimmedDataLen)
+            outBuf.putInt(40, trimmedDataLen)
+
+            val chunkBuf = ByteArray(8192)
+            var remaining = trimmedDataLen
+
+            FileInputStream(src).use { fis ->
+                fis.skip(dataStartOffset + alignedStart)
+                FileOutputStream(outFile).use { fos ->
+                    fos.write(outHeader)
+                    while (remaining > 0) {
+                        val toRead = minOf(chunkBuf.size, remaining)
+                        val readCount = fis.read(chunkBuf, 0, toRead)
+                        if (readCount <= 0) break
+                        fos.write(chunkBuf, 0, readCount)
+                        remaining -= readCount
+                    }
+                    fos.flush()
+                }
+            }
+
+            lastSavedFile = outFile
+            statusText.text = "Trạng thái: Đã cắt [${startSec}s - ${endSec}s] -> ${outFile.name}"
+            playAudioFile(outFile, "ĐOẠN ĐÃ CẮT")
+        } catch (e: Exception) {
+            statusText.text = "Trạng thái: Lỗi cắt file - ${e.message}"
+        }
+    }
+
+    private fun exportCurrentAudio() {
+        val src = resolveActiveAudioFile()
+        if (src == null) {
+            statusText.text = "Trạng thái: Chưa có file âm thanh để xuất"
+            return
+        }
+
+        try {
+            val appExportDir = File(filesDir, "exports").apply { mkdirs() }
+            val stamp = System.currentTimeMillis()
+            val exportName = "export_${stamp}_${src.nameWithoutExtension}.wav"
+            val appExportFile = File(appExportDir, exportName)
+            src.copyTo(appExportFile, overwrite = true)
+
+            val publicMusicDir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
+                "NghiaStudio"
+            )
+            var publicPathMessage = appExportFile.absolutePath
+            if (publicMusicDir.exists() || publicMusicDir.mkdirs()) {
+                val publicFile = File(publicMusicDir, exportName)
+                src.copyTo(publicFile, overwrite = true)
+                publicPathMessage = publicFile.absolutePath
+            }
+
+            statusText.text = "Trạng thái: Đã xuất -> $publicPathMessage"
+        } catch (e: Exception) {
+            statusText.text = "Trạng thái: Lỗi xuất file - ${e.message}"
+        }
     }
 
     private fun playAudioFile(file: File, label: String) {
