@@ -14,6 +14,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import android.widget.Toast
 import android.os.Bundle
 import android.widget.Button
 import android.widget.SeekBar
@@ -630,13 +631,23 @@ class MainActivity : AppCompatActivity() {
         val btnTrim = Button(this).apply {
             tag = "btn_trim_audio"
             text = "Cắt đoạn âm thanh (Giây)"
-            setOnClickListener { showTrimDialog() }
+            isEnabled = true
+            isClickable = true
+            setOnClickListener {
+                Toast.makeText(this@MainActivity, "Đang mở cắt đoạn...", Toast.LENGTH_SHORT).show()
+                showTrimDialog()
+            }
         }
 
         val btnExport = Button(this).apply {
             tag = "btn_export_audio"
             text = "Xuất file âm thanh"
-            setOnClickListener { exportCurrentAudio() }
+            isEnabled = true
+            isClickable = true
+            setOnClickListener {
+                Toast.makeText(this@MainActivity, "Đang xuất file...", Toast.LENGTH_SHORT).show()
+                exportCurrentAudio()
+            }
         }
 
         val idx = parentView.indexOfChild(btnPlayDsp)
@@ -646,12 +657,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun resolveActiveAudioFile(): File? {
-        return listOfNotNull(
+        val direct = listOfNotNull(
             dspMasterFile?.takeIf { it.exists() },
             mixedFile?.takeIf { it.exists() },
             cleanedFile?.takeIf { it.exists() },
             lastSavedFile?.takeIf { it.exists() }
         ).firstOrNull()
+        if (direct != null) return direct
+
+        val recDir = File(filesDir, "recordings")
+        return recDir.listFiles { f -> f.isFile && f.extension.equals("wav", ignoreCase = true) }
+            ?.maxByOrNull { it.lastModified() }
     }
 
     private fun showTrimDialog() {
