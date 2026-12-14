@@ -339,7 +339,7 @@ class MainActivity : AppCompatActivity() {
             lastSavedFile?.name ?: "Chưa có bản ghi"
         }
         trackSummaryText.text =
-            "Track 1 (Giọng): $mainSource /vert{} Track 2:$bgmLabel | Track phụ: $extraTrackCount"
+            "Track 1 (Giọng): $mainSource  |  Track 2:$bgmLabel | Track phụ: $extraTrackCount"
     }
 
     private fun startRecordingInternal() {
