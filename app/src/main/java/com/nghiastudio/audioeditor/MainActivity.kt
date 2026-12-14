@@ -1059,6 +1059,69 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun exportDualMixedWav() {
+        val src = dualMixedFile
+        if (src == null || !src.exists() || src.length() == 0L) {
+            val msg = "Chưa có file trộn 2 track riêng để xuất."
+            dualStatusView?.text = "Trộn 2 track riêng: $msg"
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        try {
+            val appExports = File(filesDir, "exports").apply { mkdirs() }
+            val stamp = System.currentTimeMillis()
+            val outName = "dual_2tracks_${stamp}.wav"
+            val localCopy = File(appExports, outName)
+            src.copyTo(localCopy, overwrite = true)
+
+            var savedMediaStore = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Audio.Media.DISPLAY_NAME, outName)
+                    put(MediaStore.Audio.Media.MIME_TYPE, "audio/wav")
+                    put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/NghiaStudio")
+                    put(MediaStore.Audio.Media.IS_PENDING, 1)
+                }
+                val uri = contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+                if (uri != null) {
+                    contentResolver.openOutputStream(uri)?.use { out ->
+                        localCopy.inputStream().use { input -> input.copyTo(out) }
+                    }
+                    values.clear()
+                    values.put(MediaStore.Audio.Media.IS_PENDING, 0)
+                    contentResolver.update(uri, values, null, null)
+                    savedMediaStore = true
+                }
+            }
+
+            val publicDir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
+                "NghiaStudio"
+            )
+            var savedLegacy = false
+            if (!savedMediaStore && (publicDir.exists() || publicDir.mkdirs())) {
+                val pubFile = File(publicDir, outName)
+                localCopy.copyTo(pubFile, overwrite = true)
+                savedLegacy = pubFile.exists()
+            }
+
+            val whereText = when {
+                savedMediaStore -> "Music/NghiaStudio/$outName"
+                savedLegacy -> "${publicDir.absolutePath}/$outName"
+                else -> localCopy.absolutePath
+            }
+            val doneMsg = "Đã xuất 2 track: $whereText"
+            dualStatusView?.text = "Trộn 2 track riêng: $doneMsg"
+            statusText.text = "Trạng thái: $doneMsg"
+            Toast.makeText(this, doneMsg, Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            val errMsg = "Lỗi xuất 2 track: ${e.message ?: e.javaClass.simpleName}"
+            dualStatusView?.text = "Trộn 2 track riêng: $errMsg"
+            Toast.makeText(this, errMsg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun attachSeparateTwoTrackMixerSection() {
         val contentRoot = window?.decorView?.findViewById<ViewGroup>(android.R.id.content) ?: return
         if (contentRoot.findViewWithTag<View>("dual_two_track_mixer_box") != null) return
@@ -1158,8 +1221,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        val btnExportTwo = Button(this).apply {
+            text = "Xuất 2 track"
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                leftMargin = 6
+            }
+            setOnClickListener { exportDualMixedWav() }
+        }
+
         actionRow.addView(btnMixTwo)
         actionRow.addView(btnPlayTwo)
+        actionRow.addView(btnExportTwo)
 
         val statusTv = TextView(this).apply {
             text = "Trộn 2 track riêng: $trackALabel | $trackBLabel"
