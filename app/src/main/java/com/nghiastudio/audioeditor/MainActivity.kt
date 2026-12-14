@@ -925,9 +925,8 @@ class MainActivity : AppCompatActivity() {
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
 
-        val defaultScript =
-            "Chào mừng các bạn đã quay trở lại với góc nhỏ bình yên tối nay...
-" +
+        val defaultScript = """Chào mừng các bạn đã quay trở lại với góc nhỏ bình yên tối nay...
+Hãy hít một hơi thật sâu, thả lỏng đôi vai và để những bộn bề ngoài kia chậm lại.""".trimIndent() +
             "Hãy hít một hơi thật sâu, thả lỏng đôi vai và để những bộn bề ngoài kia chậm lại."
 
         val displayView = TextView(this).apply {
