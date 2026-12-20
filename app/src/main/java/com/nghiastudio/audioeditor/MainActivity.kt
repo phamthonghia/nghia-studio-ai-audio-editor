@@ -1126,6 +1126,77 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun restartChillMusic() {
+        val uri = chillMusicUri
+        val player = chillPlayer
+        if (player == null && uri == null) {
+            pickChillAudioLauncher.launch(arrayOf("audio/*"))
+            return
+        }
+        try {
+            if (player != null) {
+                player.seekTo(0)
+                if (::applyChillVolumeToPlayer.isInitialized || true) {
+                    runCatching { applyChillVolumeToPlayer() }
+                }
+                player.start()
+                isChillPlaying = true
+                val msg = "Đã quay lại từ đầu nhạc chill"
+                statusText.text = "Trạng thái: $msg"
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            } else if (uri != null) {
+                startChillMusic(uri)
+            }
+        } catch (e: Exception) {
+            val err = "Lỗi quay lại từ đầu nhạc chill: ${e.message ?: e.javaClass.simpleName}"
+            statusText.text = "Trạng thái: $err"
+            Toast.makeText(this, err, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun attachChillRestartButton() {
+        val contentRoot = window?.decorView?.findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (contentRoot.findViewWithTag<Button>("btn_chill_restart") != null) return
+
+        val btnRestart = Button(this).apply {
+            tag = "btn_chill_restart"
+            text = "Quay lại từ đầu nhạc chill"
+            textSize = 12f
+            isEnabled = true
+            isClickable = true
+            setOnClickListener { restartChillMusic() }
+        }
+
+        val toggleBtn = contentRoot.findViewWithTag<Button>("btn_chill_toggle")
+        val parent = toggleBtn?.parent as? ViewGroup
+        if (parent != null && toggleBtn != null) {
+            val idx = parent.indexOfChild(toggleBtn)
+            if (parent is LinearLayout && parent.orientation == LinearLayout.HORIZONTAL) {
+                btnRestart.layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f
+                ).apply { leftMargin = 6 }
+                parent.addView(btnRestart, (idx + 1).coerceAtMost(parent.childCount))
+                return
+            }
+            parent.addView(btnRestart, (idx + 1).coerceAtMost(parent.childCount))
+            return
+        }
+
+        val volumeBox = contentRoot.findViewWithTag<android.view.View>("chill_volume_box")
+        val volParent = volumeBox?.parent as? ViewGroup
+        if (volParent != null && volumeBox != null) {
+            val idx = volParent.indexOfChild(volumeBox)
+            volParent.addView(btnRestart, (idx + 1).coerceAtMost(volParent.childCount))
+            return
+        }
+
+        val scrollParent = findFirstScrollView(contentRoot)
+        val container = scrollParent?.getChildAt(0) as? ViewGroup
+        container?.addView(btnRestart)
+    }
+
     private fun applyChillVolumeToPlayer() {
         val vol = (chillVolumePercent.coerceIn(0, 100)) / 100f
         runCatching { chillPlayer?.setVolume(vol, vol) }
