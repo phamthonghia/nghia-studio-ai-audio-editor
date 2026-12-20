@@ -58,6 +58,10 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
+import android.provider.OpenableColumns
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : AppCompatActivity() {
 
@@ -128,6 +132,8 @@ class MainActivity : AppCompatActivity() {
     private var chillPlayer: MediaPlayer? = null
     private var chillMusicUri: Uri? = null
     private var isChillPlaying: Boolean = false
+    private val bgmDecodeGen = AtomicInteger(0)
+    private val bgmMaxSeconds: Int = 240
     private var chillVolumePercent: Int = 60
     private var chillVolumeLabelView: TextView? = null
     private var chillVolumeSeekBarView: SeekBar? = null
@@ -1321,6 +1327,51 @@ class MainActivity : AppCompatActivity() {
             for (i in 0 until view.childCount) {
                 applyRainbowBorderRecursive(view.getChildAt(i), indexRef)
             }
+        }
+    }
+
+    private fun buildBgmCacheKey(uri: android.net.Uri): String {
+        var name = uri.lastPathSegment ?: "bgm"
+        var size = -1L
+        runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val nameIdx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIdx = c.getColumnIndex(OpenableColumns.SIZE)
+                    if (nameIdx >= 0 && !c.isNull(nameIdx)) name = c.getString(nameIdx)
+                    if (sizeIdx >= 0 && !c.isNull(sizeIdx)) size = c.getLong(sizeIdx)
+                }
+            }
+        }
+        val raw = "${uri}|${name}|${size}|${sampleRate}|${bgmMaxSeconds}"
+        val digest = java.security.MessageDigest.getInstance("MD5").digest(raw.toByteArray())
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun trimPcmFileToMaxSeconds(pcmFile: File, maxSeconds: Int) {
+        if (!pcmFile.exists() || maxSeconds <= 0) return
+        val maxBytes = maxSeconds.toLong() * sampleRate.toLong() * 2L
+        if (pcmFile.length() <= maxBytes) return
+        val tmp = File(pcmFile.parentFile, "${pcmFile.name}.trim_tmp")
+        BufferedInputStream(pcmFile.inputStream(), 32768).use { input ->
+            BufferedOutputStream(tmp.outputStream(), 32768).use { out ->
+                val buf = ByteArray(32768)
+                var remaining = maxBytes
+                while (remaining > 0L) {
+                    val toRead = minOf(buf.size.toLong(), remaining).toInt()
+                    val read = input.read(buf, 0, toRead)
+                    if (read <= 0) break
+                    out.write(buf, 0, read)
+                    remaining -= read
+                }
+                out.flush()
+            }
+        }
+        if (tmp.exists() && tmp.length() > 0L) {
+            pcmFile.delete()
+            tmp.renameTo(pcmFile)
+        } else {
+            tmp.delete()
         }
     }
 
