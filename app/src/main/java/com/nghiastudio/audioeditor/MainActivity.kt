@@ -50,6 +50,7 @@ import android.view.ViewGroup
 import android.os.Handler
 import android.os.Looper
 import android.widget.ScrollView
+import android.content.res.ColorStateList
 
 class MainActivity : AppCompatActivity() {
 
@@ -312,6 +313,7 @@ class MainActivity : AppCompatActivity() {
         attachSeparateTwoTrackMixerSection()
         attachChillMusicVolumeControl()
         attachChillRestartButton()
+        applyPinkWhiteTheme()
         attachDeviceRecordingTrackButton()
 
         updateButtonsState(
@@ -1151,6 +1153,70 @@ class MainActivity : AppCompatActivity() {
             statusText.text = "Trạng thái: $err"
             Toast.makeText(this, err, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun applyPinkWhiteThemeRecursive(view: View, depth: Int = 0) {
+        val cardBg = Color.parseColor("#FFF5F8")
+        val softPink = Color.parseColor("#FCE7F3")
+        val borderPink = Color.parseColor("#F472B6")
+        val textPrimary = Color.parseColor("#3B1D2A")
+        val textSecondary = Color.parseColor("#7A495D")
+        val btnBg = Color.parseColor("#FFFFFF")
+
+        when (view) {
+            is ScrollView -> {
+                view.setBackgroundColor(Color.parseColor("#FFF9FB"))
+            }
+            is Button -> {
+                view.backgroundTintList = ColorStateList.valueOf(btnBg)
+                view.background = GradientDrawable().apply {
+                    setColor(btnBg)
+                    cornerRadius = 14f
+                    setStroke(2, borderPink)
+                }
+                view.setTextColor(textPrimary)
+            }
+            is EditText -> {
+                view.background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#FFFFFF"))
+                    cornerRadius = 14f
+                    setStroke(3, Color.parseColor("#EC4899"))
+                }
+                view.setTextColor(textPrimary)
+                view.setHintTextColor(textSecondary)
+            }
+            is TextView -> {
+                val isHeader = view.textSize >= 15f
+                view.setTextColor(if (isHeader) Color.parseColor("#9D174D") else textPrimary)
+                if (view.background != null && view.tag == null && depth > 1) {
+                    view.background = GradientDrawable().apply {
+                        setColor(softPink)
+                        cornerRadius = 12f
+                    }
+                }
+            }
+            is ViewGroup -> {
+                val tagStr = view.tag as? String
+                if (tagStr != null) {
+                    view.background = GradientDrawable().apply {
+                        setColor(cardBg)
+                        cornerRadius = 18f
+                        setStroke(2, borderPink)
+                    }
+                }
+            }
+        }
+
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                applyPinkWhiteThemeRecursive(view.getChildAt(i), depth + 1)
+            }
+        }
+    }
+
+    private fun applyPinkWhiteTheme() {
+        val contentRoot = window?.decorView?.findViewById<ViewGroup>(android.R.id.content) ?: return
+        contentRoot.post { applyPinkWhiteThemeRecursive(contentRoot) }
     }
 
     private fun attachChillRestartButton() {
