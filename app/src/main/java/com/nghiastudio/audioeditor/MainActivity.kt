@@ -51,6 +51,13 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.ScrollView
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
 
 class MainActivity : AppCompatActivity() {
 
@@ -314,6 +321,7 @@ class MainActivity : AppCompatActivity() {
         attachChillMusicVolumeControl()
         attachChillRestartButton()
         applyPinkWhiteTheme()
+        applyRainbowBorderTheme()
         attachDeviceRecordingTrackButton()
 
         updateButtonsState(
@@ -1211,6 +1219,115 @@ class MainActivity : AppCompatActivity() {
             for (i in 0 until view.childCount) {
                 applyPinkWhiteThemeRecursive(view.getChildAt(i), depth + 1)
             }
+        }
+    }
+
+    private fun makeMultiColorBorderDrawable(
+        widthPx: Int,
+        heightPx: Int,
+        fillColor: Int,
+        radiusPx: Float,
+        strokePx: Float,
+        phaseShift: Int = 0
+    ): BitmapDrawable? {
+        if (widthPx <= 4 || heightPx <= 4) return null
+        val palette = intArrayOf(
+            Color.parseColor("#FF4D8D"),
+            Color.parseColor("#A855F7"),
+            Color.parseColor("#3B82F6"),
+            Color.parseColor("#06B6D4"),
+            Color.parseColor("#10B981"),
+            Color.parseColor("#F59E0B"),
+            Color.parseColor("#FF4D8D")
+        )
+        val rotated = IntArray(palette.size) { i ->
+            palette[(i + phaseShift) % (palette.size - 1)]
+        }
+        rotated[rotated.lastIndex] = rotated[0]
+
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val half = strokePx / 2f
+        val rect = RectF(half, half, widthPx - half, heightPx - half)
+
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = strokePx
+            shader = LinearGradient(
+                0f,
+                0f,
+                widthPx.toFloat(),
+                heightPx.toFloat(),
+                rotated,
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = fillColor
+        }
+        val innerRect = RectF(strokePx, strokePx, widthPx - strokePx, heightPx - strokePx)
+        canvas.drawRoundRect(innerRect, (radiusPx - strokePx).coerceAtLeast(4f), (radiusPx - strokePx).coerceAtLeast(4f), fillPaint)
+        canvas.drawRoundRect(rect, radiusPx, radiusPx, borderPaint)
+        return BitmapDrawable(resources, bmp)
+    }
+
+    private fun applyRainbowBorderRecursive(view: View, indexRef: IntArray) {
+        val idx = indexRef[0]++
+        val isCard = view is ViewGroup && (view.tag as? String) != null
+        val isBtn = view is Button
+        val isEdit = view is EditText
+
+        if (isCard || isBtn || isEdit) {
+            val fillColor = when {
+                isEdit -> Color.parseColor("#FFFFFF")
+                isBtn -> Color.parseColor("#FFFDFD")
+                else -> Color.parseColor("#FFF5F8")
+            }
+            val radiusPx = if (isCard) 22f else 16f
+            val strokePx = if (isCard || isEdit) 4f else 3f
+
+            if (view.background == null) {
+                view.background = GradientDrawable().apply {
+                    setColor(fillColor)
+                    cornerRadius = radiusPx
+                    setStroke(strokePx.toInt(), Color.parseColor("#EC4899"))
+                }
+            }
+
+            val applyNow = Runnable {
+                val bd = makeMultiColorBorderDrawable(
+                    view.width,
+                    view.height,
+                    fillColor,
+                    radiusPx,
+                    strokePx,
+                    idx
+                )
+                if (bd != null) {
+                    view.background = bd
+                }
+            }
+
+            if (view.width > 0 && view.height > 0) {
+                applyNow.run()
+            } else {
+                view.post(applyNow)
+            }
+        }
+
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                applyRainbowBorderRecursive(view.getChildAt(i), indexRef)
+            }
+        }
+    }
+
+    private fun applyRainbowBorderTheme() {
+        val contentRoot = window?.decorView?.findViewById<ViewGroup>(android.R.id.content) ?: return
+        contentRoot.post {
+            applyRainbowBorderRecursive(contentRoot, intArrayOf(0))
         }
     }
 
