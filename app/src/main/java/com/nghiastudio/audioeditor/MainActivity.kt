@@ -1136,9 +1136,7 @@ class MainActivity : AppCompatActivity() {
         try {
             if (player != null) {
                 player.seekTo(0)
-                if (::applyChillVolumeToPlayer.isInitialized || true) {
-                    runCatching { applyChillVolumeToPlayer() }
-                }
+                runCatching { applyChillVolumeToPlayer() }
                 player.start()
                 isChillPlaying = true
                 val msg = "Đã quay lại từ đầu nhạc chill"
