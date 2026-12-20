@@ -120,6 +120,9 @@ class MainActivity : AppCompatActivity() {
     private var chillPlayer: MediaPlayer? = null
     private var chillMusicUri: Uri? = null
     private var isChillPlaying: Boolean = false
+    private var chillVolumePercent: Int = 60
+    private var chillVolumeLabelView: TextView? = null
+    private var chillVolumeSeekBarView: SeekBar? = null
     private var trackAPcmFile: File? = null
     private var trackBPcmFile: File? = null
     private var trackALabel: String = "Track 1: Chưa chọn"
@@ -307,6 +310,7 @@ class MainActivity : AppCompatActivity() {
         attachChillMusicButtons()
         attachBuiltInTeleprompterSection()
         attachSeparateTwoTrackMixerSection()
+        attachChillMusicVolumeControl()
         attachDeviceRecordingTrackButton()
 
         updateButtonsState(
@@ -1122,6 +1126,79 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun applyChillVolumeToPlayer() {
+        val vol = (chillVolumePercent.coerceIn(0, 100)) / 100f
+        runCatching { chillPlayer?.setVolume(vol, vol) }
+        chillVolumeLabelView?.text = "Âm lượng nhạc chill: $chillVolumePercent%"
+    }
+
+    private fun attachChillMusicVolumeControl() {
+        val contentRoot = window?.decorView?.findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (contentRoot.findViewWithTag<View>("chill_volume_box") != null) return
+
+        val scrollParent = findFirstScrollView(contentRoot)
+        val container = scrollParent?.getChildAt(0) as? ViewGroup ?: return
+
+        val box = LinearLayout(this).apply {
+            tag = "chill_volume_box"
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#121824"))
+                cornerRadius = 16f
+                setStroke(2, Color.parseColor("#25324B"))
+            }
+            setPadding(20, 14, 20, 14)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 14
+            }
+        }
+
+        val label = TextView(this).apply {
+            text = "Âm lượng nhạc chill: $chillVolumePercent%"
+            setTextColor(Color.parseColor("#F8FAFC"))
+            textSize = 12f
+        }
+
+        val seekBar = SeekBar(this).apply {
+            max = 100
+            progress = chillVolumePercent
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = 8
+            }
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                    chillVolumePercent = progress
+                    applyChillVolumeToPlayer()
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) = Unit
+                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
+            })
+        }
+
+        chillVolumeLabelView = label
+        chillVolumeSeekBarView = seekBar
+
+        box.addView(label)
+        box.addView(seekBar)
+
+        val chillToggle = contentRoot.findViewWithTag<View>("btn_chill_toggle")
+        val chillParent = chillToggle?.parent as? ViewGroup
+        if (chillParent != null) {
+            val idx = chillParent.indexOfChild(chillToggle)
+            if (idx >= 0) {
+                chillParent.addView(box, idx + 1)
+                return
+            }
+        }
+        container.addView(box)
+    }
+
     private fun attachSeparateTwoTrackMixerSection() {
         val contentRoot = window?.decorView?.findViewById<ViewGroup>(android.R.id.content) ?: return
         if (contentRoot.findViewWithTag<View>("dual_two_track_mixer_box") != null) return
@@ -1653,6 +1730,7 @@ Hãy hít một hơi thật sâu, thả lỏng đôi vai và để những bộn
                 setDataSource(this@MainActivity, uri)
                 isLooping = true
                 prepare()
+                applyChillVolumeToPlayer()
                 start()
             }
             isChillPlaying = true
