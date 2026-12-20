@@ -311,6 +311,7 @@ class MainActivity : AppCompatActivity() {
         attachBuiltInTeleprompterSection()
         attachSeparateTwoTrackMixerSection()
         attachChillMusicVolumeControl()
+        attachChillRestartButton()
         attachDeviceRecordingTrackButton()
 
         updateButtonsState(
