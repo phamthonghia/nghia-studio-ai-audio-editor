@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:scaleX="1.18"
+        android:scaleY="1.18"
+        android:pivotX="54"
+        android:pivotY="54">
+
+        <!-- Vòng sáng nhẹ sau micro -->
+        <path
+            android:fillColor="#26FFFFFF"
+            android:pathData="M54,20A34,34 0 1,1 54,88A34,34 0 1,1 54,20z" />
+
+        <!-- Thân micro -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M54,26 C46.8,26 41,31.8 41,39 L41,55 C41,62.2 46.8,68 54,68 C61.2,68 67,62.2 67,55 L67,39 C67,31.8 61.2,26 54,26 Z" />
+
+        <!-- Khung đỡ micro -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="4.2"
+            android:strokeLineCap="round"
+            android:fillColor="@android:color/transparent"
+            android:pathData="M33,51 C33,63.2 42.4,72.5 54,72.5 C65.6,72.5 75,63.2 75,51" />
+
+        <!-- Chân đế micro -->
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="4.4"
+            android:strokeLineCap="round"
+            android:pathData="M54,73 L54,83 M43,83 L65,83" />
+
+        <!-- Sóng âm 2 bên -->
+        <path
+            android:strokeColor="#FFE4F1"
+            android:strokeWidth="3.2"
+            android:strokeLineCap="round"
+            android:pathData="M24,43 L24,57 M17,38 L17,62 M84,43 L84,57 M91,38 L91,62" />
+    </group>
+</vector>
