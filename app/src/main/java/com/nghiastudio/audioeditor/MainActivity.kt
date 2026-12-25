@@ -419,12 +419,25 @@ class MainActivity : AppCompatActivity() {
 
         recordingThread = Thread {
             val buffer = ShortArray(1024)
-            while (isRecording.get()) {
-                val read = recorder.read(buffer, 0, buffer.size)
-                if (read > 0 && !isPaused.get()) {
-                    val peak = nativeEngine.nativeWritePcm16AndGetPeak(buffer, read)
-                    waveformView.addPeak(peak)
+            try {
+                while (isRecording.get()) {
+                    val read = recorder.read(buffer, 0, buffer.size)
+                    if (read < 0) {
+                        break
+                    }
+                    if (read > 0 && !isPaused.get()) {
+                        val peak = nativeEngine.nativeWritePcm16AndGetPeak(buffer, read)
+                        if (!isFinishing && !isDestroyed) {
+                            runOnUiThread {
+                                if (!isFinishing && !isDestroyed) {
+                                    waveformView.addPeak(peak)
+                                }
+                            }
+                        }
+                    }
                 }
+            } catch (_: Throwable) {
+                isRecording.set(false)
             }
         }.apply { start() }
     }
